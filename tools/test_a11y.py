@@ -74,7 +74,7 @@ ADMITTED_PACKAGES = {
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "axe-core": "4.14.0",
     "svelte": "5.57.2",
-    "vite": "8.3.4",
+    "vite": "8.3.7",
 }
 # D100 (M16): the lint's three packages, exact; with the six above they are
 # every devDependency the package declares.
@@ -806,7 +806,7 @@ class ReportTests(unittest.TestCase):
             "axeCore": "4.14.0",
             "axePlaywright": "4.14.0",
             "svelte": "5.57.2",
-            "vite": "8.3.4",
+            "vite": "8.3.7",
             "eslint": "10.13.0",
             "eslintPluginSvelte": "3.23.1",
             "svelteEslintParser": "1.9.0",
