@@ -11,4 +11,4 @@ engineStrict: true
 # cross-spawn below 7.1.1 carries CVE-2026-137197, -137198 and -137199
 # (command and argument injection on Windows); eslint pulls it in transitively.
 overrides:
-  cross-spawn: ^7.1.1
+  cross-spawn: ^8.0.0
