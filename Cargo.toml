@@ -41,20 +41,20 @@ amussis-decision = "=0.2.0"
 async-io = "2.6.0"
 atspi = { version = "0.30.0", default-features = false, features = ["proxies"] }
 base16ct = { version = "1.0.0", default-features = false }
-cros-libva = { git = "https://github.com/chromeos/cros-libva", rev = "59384456ac2ae78c0c3e5515f41ef1efd9b802cf" }
+cros-libva = { git = "https://github.com/chromeos/cros-libva", rev = "e5d3c84716e8822af628f07f8508027b30bbea41" }
 futures-lite = "2.6.1"
-gpui = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca", default-features = false, features = ["wayland"] }
-gpui_linux = { git = "https://github.com/zed-industries/zed", rev = "56934ec0560bce8929025497411de7f5322fb6ca", default-features = false, features = ["wayland"] }
+gpui = { git = "https://github.com/zed-industries/zed", rev = "51241d4560e98778bbf56a645655652b45993e96", default-features = false, features = ["wayland"] }
+gpui_linux = { git = "https://github.com/zed-industries/zed", rev = "51241d4560e98778bbf56a645655652b45993e96", default-features = false, features = ["wayland"] }
 rustix = { version = "1.1.5", features = ["net", "fs", "event"] }
-saeptum-capsule = { git = "https://github.com/plurano/saeptum", rev = "997a1b34f0a2912de8bf67231846b3af512ff041" }
-saeptum-microvm = { git = "https://github.com/plurano/saeptum", rev = "997a1b34f0a2912de8bf67231846b3af512ff041" }
+saeptum-capsule = { git = "https://github.com/plurano/saeptum", rev = "2dd8d5ac103713fc9611864c9fb811257d663fef" }
+saeptum-microvm = { git = "https://github.com/plurano/saeptum", rev = "2dd8d5ac103713fc9611864c9fb811257d663fef" }
 schemars = { version = "1.2.2", default-features = false, features = ["derive"] }
 serde = { version = "1.0.229", default-features = false, features = ["derive"] }
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
 sha2 = { version = "0.11.0", default-features = false }
 smithay-client-toolkit = { version = "0.21.1", default-features = false }
 thiserror = { version = "2.0.20", default-features = false, features = ["std"] }
-tornus-geometry = { git = "https://github.com/plurano/tornus", rev = "df214e113701297d995cd3d14ffd877bd0cf8d27" }
+tornus-geometry = { git = "https://github.com/plurano/tornus", rev = "e3f9e871703b1a22bee566d664b7194d46cb271e" }
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 
 [workspace.lints.rust]
