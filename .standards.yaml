@@ -42,10 +42,10 @@ overrides:
 exceptions:
   - rule: HISS-11
     path: .github/workflows/release.yml
-    reason: 'nothing is released: no artefact is built or published and the release gate stays blocked (category A, 89 days from the d5b64b5 adoption)'
+    reason: 'nothing is released, re-checked 2026-12-28: no .github/workflows/release.yml exists, the forge lists 0 releases and 0 tags, and the release gate stays blocked, so there is no artefact to attest. The entry ends early when release 0.1.0 is cut (category A, 45 days from 2026-12-28)'
     category: A
-    entered: "2026-10-12"
-    expires: "2027-01-09"
+    entered: "2026-12-28"
+    expires: "2027-02-11"
   - rule: HISS-03
     path: crates/aegis-scaena/src/decode.rs
     reason: 'D83: cros-libva at rev 59384456ac2ae78c0c3e5515f41ef1efd9b802cf heap-allocates for every decoded picture on the P17 frame path; the deviation is limited to that pinned binding, grants nothing to Aegis-authored code and is reviewed at every re-pin of the decoder (category A, 90 days)'
