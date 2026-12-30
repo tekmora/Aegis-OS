@@ -61,10 +61,10 @@ BASELINE = ".standards-baseline.json"
 # confined to them records no debt, so the committed baseline is kept.
 BASELINE_STAMP_KEYS = ("generated_at", "commit_sha")
 
-AEGIS_SLUG = "cordanaLLM/Aegis-OS"
+AEGIS_SLUG = "tekmora/Aegis-OS"
 AEGIS_REMOTE = "origin"
 AEGIS_BASE = "main"
-PRAETOR_SLUG = "cordanaLLM/praetor"
+PRAETOR_SLUG = "tekmora/praetor"
 PRAETOR_URL = f"https://github.com/{PRAETOR_SLUG}.git"
 PRAETOR_BRANCH = "main"
 ADOPT_PROFILE = "os-image"

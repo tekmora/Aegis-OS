@@ -61,7 +61,7 @@ env:
   # Published Praetor commit that builds the praetorctl this gate pins. The
   # name is the one Praetor's hook launcher looks for under .github/workflows,
   # so local hooks and this job resolve the same engine; a full commit SHA.
-  PRAETOR_REF: "454c8d346f6c989ddb1cadd8cb684abc20ff90e0"
+  PRAETOR_REF: "1148ceff861e2289da6ec46cdc5b18677561daf2"
   # D80 libva floor on this runner (maintainer decision of 2026-09-29): the
   # intel/libva release tarball, its sha256 as the GitHub release publishes it,
   # and the meson and ninja wheels that build it, each pinned by its PyPI sha256.
@@ -142,7 +142,7 @@ jobs:
       - name: Check out pinned Praetor source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: cordanaLLM/praetor
+          repository: tekmora/praetor
           ref: ${{ env.PRAETOR_REF }}
           path: praetor-src
           persist-credentials: false

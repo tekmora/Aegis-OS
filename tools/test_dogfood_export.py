@@ -317,27 +317,24 @@ class DogfoodExportTests(unittest.TestCase):
         out = dogfood_export.export(good_date, self.root, frozenset())
         self.assertEqual(out["date"], "2028-02-29")
 
-    def test_cli_subprocess(self) -> None:
-        """CLI: executes via subprocess; verifies return codes and output file creation."""
-        script = pathlib.Path(__file__).resolve().parent / "dogfood_export.py"
+    def run_export(
+        self, source: pathlib.Path, output: pathlib.Path
+    ) -> subprocess.CompletedProcess[str]:
+        script = pathlib.Path(__file__).resolve().with_name("dogfood_export.py")
+        return subprocess.run(
+            [sys.executable, script, source, "--out", output, "--root", self.root],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
+    def test_cli_subprocess(self) -> None:
+        """Check the exit status and output file for valid and refused exports."""
         in_valid = self.root / "cli_valid.json"
         in_valid.write_text(dogfood_export.to_json(self.valid_full_record), encoding="utf-8")
         out_valid = self.root / "cli_out_valid.json"
 
-        proc = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                str(in_valid),
-                "--out",
-                str(out_valid),
-                "--root",
-                str(self.root),
-            ],
-            capture_output=True,
-            text=True,
-        )
+        proc = self.run_export(in_valid, out_valid)
         self.assertEqual(proc.returncode, 0, f"CLI stderr: {proc.stderr}")
         self.assertTrue(out_valid.exists())
 
@@ -345,19 +342,7 @@ class DogfoodExportTests(unittest.TestCase):
         in_bad.write_text(json.dumps({"invalid_key": True}), encoding="utf-8")
         out_bad = self.root / "cli_out_bad.json"
 
-        proc_bad = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                str(in_bad),
-                "--out",
-                str(out_bad),
-                "--root",
-                str(self.root),
-            ],
-            capture_output=True,
-            text=True,
-        )
+        proc_bad = self.run_export(in_bad, out_bad)
         self.assertEqual(proc_bad.returncode, 1)
         self.assertIn("REFUSED", proc_bad.stderr)
         self.assertFalse(out_bad.exists())

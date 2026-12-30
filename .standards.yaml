@@ -42,7 +42,7 @@ overrides:
 exceptions:
   - rule: HISS-11
     path: .github/workflows/release.yml
-    reason: 'nothing is released, re-checked 2026-12-28: no .github/workflows/release.yml exists, the forge lists 0 releases and 0 tags, and the release gate stays blocked, so there is no artefact to attest. The entry ends early when release 0.1.0 is cut (category A, 45 days from 2026-12-28)'
+    reason: 'nothing is released, re-checked 2026-12-28: no .github/workflows/release.yml exists, the forge lists 0 releases and 0 tags, and the release gate stays blocked, so there is no artefact to attest. Remove this exception manually before the first release as part of T65 in docs/roadmap/tasks.md (category A, 45 days from 2026-12-28)'
     category: A
     entered: "2026-12-28"
     expires: "2027-02-11"

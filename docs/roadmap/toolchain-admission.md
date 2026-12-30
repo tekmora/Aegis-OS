@@ -1,6 +1,6 @@
 # Toolchain admission matrix
 
-Status: recorded admissions, current as of 2026-10-29
+Status: recorded admissions, current as of 2026-12-30
 
 ## Purpose and limits
 
@@ -33,7 +33,7 @@ Two rules follow from the clause and are applied below:
 | Rust (`rustc`, `cargo`) | 1.99.1 | `rust-toolchain.toml`, `channel = "1.99.1"`, materialised by rustup | 1.99.0 until 2026-10-16; 1.98.1 until 2026-10-14; before it the distribution package `rust 1:1.98.1-1.1`, removed 2026-09-13 because a distribution package moves with system updates and cannot satisfy a pinned admission | M02 (D61) |
 | clippy | 0.1.99 | `rust-toolchain.toml`, `components = ["rustfmt", "clippy"]` | 0.1.98 until 2026-10-14; before it the clippy shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
 | rustfmt | 1.10.0-stable | `rust-toolchain.toml`, same `components` list | 1.9.0-stable until 2026-10-14; before it the rustfmt shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
-| praetorctl | source commit `454c8d346f6c989ddb1cadd8cb684abc20ff90e0` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `e01ae38d0d0becf48c5f3385cb315db0c94f6b1f`; the pin follows Praetor's `main` (see below) | M00 |
+| praetorctl | source commit `1148ceff861e2289da6ec46cdc5b18677561daf2` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `454c8d346f6c989ddb1cadd8cb684abc20ff90e0`; the pin follows Praetor's `main` (see below) | M00 |
 | Go toolchain | the version Praetor's own `go.mod` declares | `actions/setup-go` with `go-version-file: praetor-src/go.mod`, `GOTOOLCHAIN=local` | nothing; a build input for praetorctl and, since M09, for the imago `make contract-fetch` builds, held to imago's own floor below | M00; M09 for the imago build |
 | lefthook | 2.1.12 | `.github/workflows/ci.yml`, `LEFTHOOK_VERSION` plus the `LEFTHOOK_SHA256` checksum of the downloaded binary | nothing | M00 |
 | reuse | 6.2.0 | `.github/workflows/ci.yml`, `REUSE_VERSION`, read by `tools/ci_lints.py`, run through `pipx run` by `make verify-lints`, a prerequisite of `make verify-all` | nothing | M00 |
@@ -1035,7 +1035,7 @@ API, from zed-industries/zed or from the reference profile's package manager.
 
 | Tool or crate | Reference version, read 2026-09-29 | Proposed pin or floor | Role |
 | :--- | :--- | :--- | :--- |
-| zbus, atspi | 5.19.1 (MIT; 5.19.0 until the security update of 2026-12-28, the manifest requirement stays `5.19.0`) and 0.29.0 (Apache-2.0 OR MIT), in the ranges accesskit_unix 0.22.1 requires; the reader in `crates/aegis-forum-shell-gpui/src/readback.rs` uses atspi 0.29.0 (proxies only) and zbus 5.19.1 (async-io) | as the pinned accesskit_unix 0.22.1 resolves them, so the lock gains no package; atspi also for the tests that read the tree back (M28) | pure-Rust D-Bus and AT-SPI below accesskit_unix and for readback verification |
+| zbus, atspi | 5.19.2 (MIT; updated from 5.19.0 through 5.19.1, the manifest requirement stays `5.19.0`) and 0.29.0 (Apache-2.0 OR MIT), in the ranges accesskit_unix 0.22.1 requires; the reader in `crates/aegis-forum-shell-gpui/src/readback.rs` uses atspi 0.29.0 (proxies only) and zbus 5.19.2 (async-io) | as the pinned accesskit_unix 0.22.1 resolves them, so the lock gains no package; atspi also for the tests that read the tree back (M28) | pure-Rust D-Bus and AT-SPI below accesskit_unix and for readback verification |
 | async-io, futures-lite | 2.6.0 and 2.6.1 (both Apache-2.0 OR MIT), resolved by zbus and accesskit_unix | as pinned in Cargo.lock, so the lock gains no package | asynchronous I/O and future combinators for readback with deadlines |
 | libxkbcommon | 1.13.2 (`libxkbcommon 1.13.2-1.1`) | floor 1.0.0 (symbol `xkb_utf32_to_keysym`, `xkbcommon-0.8.0/src/xkb/ffi.rs:125`), read back by make verify-shell | the C keymap library gpui links for Linux keyboard input |
 | libwayland-client | 1.26.0 (`wayland 1.26.0-1.1`) | floor 1.11.0 (symbol `wl_proxy_create_wrapper`, `wayland-sys-0.31.11/src/client.rs:66`), read back by make verify-shell; wayland-sys gates `wl_display_set_max_buffer_size` and `wl_proxy_get_display` (client.rs:33, :62) behind feature `libwayland_client_1_23`, which the lock does not enable (`cargo tree -e features -i wayland-sys`), so 1.11.0 holds; and every ungated client symbol is declared in upstream wayland 1.11.0 `src/wayland-client-core.h` / `wayland-util.h` and `wl_proxy_create_wrapper` is absent at 1.10.0 (checked 2026-10-20 against gitlab.freedesktop.org raw tags) | loaded by wayland-backend through `dlopen` |

@@ -77,6 +77,12 @@ def args(**overrides):
 class PinTests(unittest.TestCase):
     """PRAETOR_REF is read and moved in ci.yml, and nothing else changes."""
 
+    def test_bump_uses_the_same_repositories_as_ci_and_the_project(self):
+        workflow = bump.read_exact(ROOT / bump.CI_WORKFLOW)
+        self.assertIn(f"repository: {bump.PRAETOR_SLUG}\n", workflow)
+        contract = bump.read_exact(ROOT / "AGENTS.md")
+        self.assertIn(f"https://github.com/{bump.AEGIS_SLUG}", contract)
+
     def test_the_pin_is_read_and_moved(self):
         self.assertEqual(bump.read_pin(WORKFLOW), OLD)
         moved = bump.rewrite_pin(WORKFLOW, NEW)
