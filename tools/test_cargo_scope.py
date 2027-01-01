@@ -132,13 +132,15 @@ def _reap_link(proc):
     macOS answers EPERM for a group whose members have all exited but are not
     reaped yet, so a refused signal falls back to the direct child. Reading both
     pipes to their end is the proof either way: a compiler still running holds
-    them open and the timeout raises.
+    them open and the timeout raises. A link that was already reaped is not
+    signalled: its process id may belong to another process by then.
     """
-    ended, _ = host.end_session(proc.pid)
-    if not ended:
-        proc.kill()
     try:
-        proc.communicate(timeout=15.0)
+        if proc.returncode is None:
+            ended, _ = host.end_session(proc.pid)
+            if not ended:
+                proc.kill()
+            proc.communicate(timeout=15.0)
     finally:
         proc.stdout.close()
         proc.stderr.close()
@@ -182,6 +184,15 @@ class ReapLinkTests(unittest.TestCase):
         _reap_link(proc)
         killpg.assert_called_once()
         self.assertNotIn(proc.returncode, (None, 0))
+
+    def test_reaped_link_is_not_signalled(self):
+        """Negative: a reaped child's id may be reused, so nothing is signalled."""
+        killpg = self._refuse_group()
+        proc = self._start("pass")
+        proc.communicate(timeout=15.0)
+        _reap_link(proc)
+        killpg.assert_not_called()
+        self.assertTrue(proc.stdout.closed)
 
 
 class JobChoiceTests(unittest.TestCase):
@@ -357,6 +368,9 @@ class LinkTests(unittest.TestCase):
 
     def setUp(self):
         """Create temporary environment and fake cc executable."""
+        # An inherited mode would put the ordinary fake links into a held one.
+        self.enterContext(mock.patch.dict(os.environ))
+        os.environ.pop("FAKE_CC_MODE", None)
         self.temp_dir = tempfile.TemporaryDirectory(prefix="aegis-link-test-")
         self.fake_cc = pathlib.Path(self.temp_dir.name) / "fakecc.py"
         self.fake_cc.write_text(FAKE_CC_SCRIPT, encoding="utf-8")
