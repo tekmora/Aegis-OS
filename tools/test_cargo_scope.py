@@ -16,7 +16,6 @@ import io
 import os
 import pathlib
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -28,6 +27,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import cargo_scope  # noqa: E402
+import host  # noqa: E402
 
 CARGO_SCOPE_PATH = TOOLS_DIR / "cargo_scope.py"
 MAX_CONCURRENCY_LINES = 128
@@ -127,20 +127,61 @@ def _calculate_max_concurrency(log_path):
 
 
 def _reap_link(proc):
-    """Kill the isolated wrapper/compiler group and reap it, including on failure."""
-    if not isinstance(proc.pid, int) or isinstance(proc.pid, bool) or proc.pid <= 1:
-        raise AssertionError(f"refuse to signal process group {proc.pid!r}")
-    if proc.pid == os.getpgrp():
-        raise AssertionError("link process shares the test's own process group")
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    """Stop the wrapper/compiler session and reap it, including on failure.
+
+    macOS answers EPERM for a group whose members have all exited but are not
+    reaped yet, so a refused signal falls back to the direct child. Reading both
+    pipes to their end is the proof either way: a compiler still running holds
+    them open and the timeout raises.
+    """
+    ended, _ = host.end_session(proc.pid)
+    if not ended:
+        proc.kill()
     try:
         proc.communicate(timeout=15.0)
     finally:
         proc.stdout.close()
         proc.stderr.close()
+
+
+class ReapLinkTests(unittest.TestCase):
+    """Cleanup on a host that refuses the group signal."""
+
+    def _start(self, code):
+        """Start a Python child in its own session with both pipes captured."""
+        return subprocess.Popen(
+            [sys.executable, "-c", code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+
+    def _refuse_group(self):
+        """Patch the group signal to the EPERM answer macOS gives."""
+        self.enterContext(mock.patch.object(host.signal, "SIGKILL", 9, create=True))
+        return self.enterContext(
+            mock.patch.object(
+                host.os, "killpg", create=True, side_effect=PermissionError(1, "not permitted")
+            )
+        )
+
+    def test_exited_unreaped_link_is_reaped(self):
+        """Boundary: a child that closed its pipes and is exiting is reaped."""
+        killpg = self._refuse_group()
+        proc = self._start("raise SystemExit(3)")
+        self.assertEqual(proc.stdout.read(), "")
+        _reap_link(proc)
+        killpg.assert_called_once()
+        self.assertIsNotNone(proc.returncode)
+
+    def test_running_link_is_killed_directly(self):
+        """Negative: a child still running does not outlive the refused signal."""
+        killpg = self._refuse_group()
+        proc = self._start("import time; time.sleep(60)")
+        _reap_link(proc)
+        killpg.assert_called_once()
+        self.assertNotIn(proc.returncode, (None, 0))
 
 
 class JobChoiceTests(unittest.TestCase):
