@@ -11,6 +11,7 @@ Verifies:
 - Host prerequisite checks and platform skips.
 """
 
+import contextlib
 import io
 import os
 import pathlib
@@ -26,23 +27,69 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import cargo_scope  # noqa: E402
+import host  # noqa: E402
 
 CARGO_SCOPE_PATH = TOOLS_DIR / "cargo_scope.py"
 MAX_CONCURRENCY_LINES = 128
 
 FAKE_CC_SCRIPT = """#!/usr/bin/env python3
 import os
+import pathlib
 import sys
 import time
 
-log_path = os.environ.get("FAKELOG")
-if log_path:
-    with open(log_path, "a", encoding="utf-8") as f:
-        f.write(f"{time.time():.4f} start {' '.join(sys.argv[1:])}\\n")
-time.sleep(1.0)
-if log_path:
-    with open(log_path, "a", encoding="utf-8") as f:
-        f.write(f"{time.time():.4f} end\\n")
+
+def log_event(event):
+    '''Record ordered events without rounding serialized links into overlap.'''
+    log_path = os.environ.get("FAKELOG")
+    if log_path:
+        stamp = f"{time.time():.4f}"
+        if os.environ.get("FAKE_CC_MODE"):
+            stamp = f"{time.monotonic():.9f}"
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"{stamp} {event}\\n")
+
+
+def hold_for_three_starts(directory):
+    '''Keep every compiler active until all three have logged their starts.'''
+    (directory / f"start-{os.getpid()}").touch()
+    seconds = float(os.environ["FAKE_CC_DEADLINE"])
+    deadline = time.monotonic() + seconds
+    for _ in range(int(seconds / 0.01) + 1):
+        if time.monotonic() >= deadline:
+            break
+        if len(list(directory.glob("start-*"))) == 3:
+            return
+        time.sleep(0.01)
+    sys.exit("fakecc: three-start-deadline")
+
+
+def main():
+    '''Use explicit synchronization when requested; preserve ordinary cc sleep.'''
+    mode = os.environ.get("FAKE_CC_MODE")
+    directory = pathlib.Path(os.environ.get("FAKE_CC_SYNC", "."))
+    marker = directory / "active"
+    if mode == "exclusive":
+        try:
+            fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            sys.exit("fakecc: exclusive-entry-overlap")
+        os.close(fd)
+    try:
+        log_event(f"start {' '.join(sys.argv[1:])}")
+        if mode == "barrier":
+            hold_for_three_starts(directory)
+        else:
+            # In exclusive mode the sleep keeps the marker up, so that a link
+            # which got past a broken lock runs into it.
+            time.sleep(1.0)
+        log_event("end")
+    finally:
+        if mode == "exclusive":
+            marker.unlink()
+
+
+main()
 """
 
 
@@ -77,6 +124,75 @@ def _calculate_max_concurrency(log_path):
         elif action == "end":
             current -= 1
     return max_concurrent
+
+
+def _reap_link(proc):
+    """Stop the wrapper/compiler session and reap it, including on failure.
+
+    macOS answers EPERM for a group whose members have all exited but are not
+    reaped yet, so a refused signal falls back to the direct child. Reading both
+    pipes to their end is the proof either way: a compiler still running holds
+    them open and the timeout raises. A link that was already reaped is not
+    signalled: its process id may belong to another process by then.
+    """
+    try:
+        if proc.returncode is None:
+            ended, _ = host.end_session(proc.pid)
+            if not ended:
+                proc.kill()
+            proc.communicate(timeout=15.0)
+    finally:
+        proc.stdout.close()
+        proc.stderr.close()
+
+
+class ReapLinkTests(unittest.TestCase):
+    """Cleanup on a host that refuses the group signal."""
+
+    def _start(self, code):
+        """Start a Python child in its own session with both pipes captured."""
+        return subprocess.Popen(
+            [sys.executable, "-c", code],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+
+    def _refuse_group(self):
+        """Patch the group signal to the EPERM answer macOS gives."""
+        self.enterContext(mock.patch.object(host.signal, "SIGKILL", 9, create=True))
+        return self.enterContext(
+            mock.patch.object(
+                host.os, "killpg", create=True, side_effect=PermissionError(1, "not permitted")
+            )
+        )
+
+    def test_exited_unreaped_link_is_reaped(self):
+        """Boundary: a child that closed its pipes and is exiting is reaped."""
+        killpg = self._refuse_group()
+        proc = self._start("raise SystemExit(3)")
+        self.assertEqual(proc.stdout.read(), "")
+        _reap_link(proc)
+        killpg.assert_called_once()
+        self.assertIsNotNone(proc.returncode)
+
+    def test_running_link_is_killed_directly(self):
+        """Negative: a child still running does not outlive the refused signal."""
+        killpg = self._refuse_group()
+        proc = self._start("import time; time.sleep(60)")
+        _reap_link(proc)
+        killpg.assert_called_once()
+        self.assertNotIn(proc.returncode, (None, 0))
+
+    def test_reaped_link_is_not_signalled(self):
+        """Negative: a reaped child's id may be reused, so nothing is signalled."""
+        killpg = self._refuse_group()
+        proc = self._start("pass")
+        proc.communicate(timeout=15.0)
+        _reap_link(proc)
+        killpg.assert_not_called()
+        self.assertTrue(proc.stdout.closed)
 
 
 class JobChoiceTests(unittest.TestCase):
@@ -252,6 +368,9 @@ class LinkTests(unittest.TestCase):
 
     def setUp(self):
         """Create temporary environment and fake cc executable."""
+        # An inherited mode would put the ordinary fake links into a held one.
+        self.enterContext(mock.patch.dict(os.environ))
+        os.environ.pop("FAKE_CC_MODE", None)
         self.temp_dir = tempfile.TemporaryDirectory(prefix="aegis-link-test-")
         self.fake_cc = pathlib.Path(self.temp_dir.name) / "fakecc.py"
         self.fake_cc.write_text(FAKE_CC_SCRIPT, encoding="utf-8")
@@ -321,8 +440,10 @@ class LinkTests(unittest.TestCase):
             self.assertEqual(rc, 0)
         self.assertEqual(out.getvalue(), "")
 
-    def _run_concurrent_links(self, pressure_file, log_path, lock_path):
-        """Spawn 3 concurrent link processes and return measured concurrency."""
+    def _run_concurrent_links(
+        self, pressure_file, log_path, lock_path, mode="exclusive", deadline=12.0
+    ):
+        """Run three links with markers; reap all children before returning or failing."""
         procs = []
         env = os.environ.copy()
         env["FAKELOG"] = str(log_path)
@@ -330,17 +451,25 @@ class LinkTests(unittest.TestCase):
         env["CARGO_SCOPE_LINK_LOCK"] = str(lock_path)
         env["CARGO_SCOPE_PRESSURE_FILE"] = str(pressure_file)
         env["AEGIS_LINK_THREADS"] = "4"
-        for i in range(1, 4):
-            proc = subprocess.Popen(
-                [sys.executable, str(CARGO_SCOPE_PATH), "link", f"-o=out{i}"],
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            procs.append(proc)
-        for proc in procs:
-            proc.communicate(timeout=15.0)
-            self.assertEqual(proc.returncode, 0)
+        env["FAKE_CC_MODE"] = mode
+        env["FAKE_CC_DEADLINE"] = str(deadline)
+        with tempfile.TemporaryDirectory(dir=self.temp_dir.name) as sync_dir:
+            env["FAKE_CC_SYNC"] = sync_dir
+            with contextlib.ExitStack() as cleanup:
+                for i in range(1, 4):
+                    proc = subprocess.Popen(
+                        [sys.executable, str(CARGO_SCOPE_PATH), "link", f"-o=out{i}"],
+                        env=env,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        start_new_session=True,
+                    )
+                    cleanup.callback(_reap_link, proc)
+                    procs.append(proc)
+                for proc in procs:
+                    _, stderr = proc.communicate(timeout=15.0)
+                    self.assertEqual(proc.returncode, 0, stderr)
         return _calculate_max_concurrency(log_path)
 
     def test_concurrent_links_flock_concurrency(self):
@@ -372,8 +501,39 @@ class LinkTests(unittest.TestCase):
         _write_pressure_file(p_file, "10.00")
         if log_file.exists():
             log_file.unlink()
-        m10 = self._run_concurrent_links(p_file, log_file, lock_file)
+        m10 = self._run_concurrent_links(p_file, log_file, lock_file, mode="barrier")
         self.assertEqual(m10, 3)
+
+    def test_three_start_hold_rejects_serialized_links(self):
+        """Planted serialization must fail the low-pressure hold by its named deadline."""
+        if cargo_scope.fcntl is None:
+            self.skipTest(
+                "fcntl is POSIX-only and absent on this host; link flock tests run on Linux"
+            )
+        root = pathlib.Path(self.temp_dir.name)
+        pressure = root / "pressure"
+        _write_pressure_file(pressure, "40.00")
+        with self.assertRaisesRegex(AssertionError, "fakecc: three-start-deadline"):
+            self._run_concurrent_links(
+                pressure, root / "planted.log", root / "link.lock", mode="barrier", deadline=1.0
+            )
+
+    def test_exclusive_marker_rejects_occupied_entry(self):
+        """Planted active compiler must fail entry without removing its marker."""
+        root = pathlib.Path(self.temp_dir.name)
+        marker = root / "active"
+        marker.write_text("occupied", encoding="utf-8")
+        env = dict(os.environ, FAKE_CC_MODE="exclusive", FAKE_CC_SYNC=str(root))
+        result = subprocess.run(
+            [sys.executable, str(root / "fakecc.py")],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fakecc: exclusive-entry-overlap", result.stderr)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "occupied")
 
     def test_link_lock_timeout(self):
         """Negative case: link lock acquisition timeout exits with code 2."""
