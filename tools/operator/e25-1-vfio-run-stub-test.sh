@@ -6,6 +6,7 @@
 # applies driver bind effects. Never touches /sys or /dev.
 set -euo pipefail
 S=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/e25-1-vfio-run.sh
+ORIGINAL=$S
 STUBS=()
 fails=0
 mk() {
@@ -32,14 +33,28 @@ mk() {
     : >"$R/dev/dri/renderD129"
     ln -s ../card0 "$R/dev/dri/by-path/pci-0000:f3:00.0-card"
     ln -s ../renderD129 "$R/dev/dri/by-path/pci-0000:f3:00.0-render"
+    mk_sudo
+    mk_tools
+    mk_session
+}
+mk_sudo() {
     cat >"$R/sudo" <<EOF
 #!/usr/bin/env bash
 R=$R
 d=\$R/sys/bus/pci/devices/0000:f3:00.0
-echo "SUDO \$*" >> \$R/sudo.log
+[ -e "\$R/sudo-fail-late" ] && [ "\$1" = sh ] && exit 1
 case "\$1" in
-  modprobe|chown) exit 0 ;;
+  sh) echo "READ \$*" >> "\$R/read.log"; STUB_PRIVILEGED=1 "\$@" ;;
+  timeout)
+    echo "READ \$*" >> "\$R/read.log"
+    [ -e "\$R/sudo-fd-fail" ] && exit 5
+    command ls "\$4" ;;
+  modprobe|chown)
+    echo "SUDO \$*" >> "\$R/sudo.log"
+    [ "\$1" = modprobe ] && [ -n "\${STUB_LATE_HOLDER:-}" ] && : >"\$R/late-holder"
+    exit 0 ;;
   tee) v=\$(cat); printf '%s\n' "\$v" > "\$2"
+    echo "SUDO \$*" >> "\$R/sudo.log"
     case "\$2" in
       */drivers/xe/unbind|*/drivers/vfio-pci/unbind) rm -f "\$d/driver"; rm -f "\$R/dev/vfio/917" ;;
       */drivers_probe) o=\$(cat "\$d/driver_override"); [ -n "\$o" ] || o=xe
@@ -50,13 +65,43 @@ case "\$1" in
 esac
 EOF
     chmod +x "$R/sudo"
+}
+mk_tools() {
+    cat >"$R/systemctl" <<EOF
+#!/usr/bin/env bash
+R=$R
+[ -e "\$R/systemctl-fail" ] && exit 6
+if [ -e "\$R/systemctl-value" ]; then cat "\$R/systemctl-value"; fi
+EOF
+    chmod +x "$R/systemctl"
+    cat >"$R/fd-ls" <<EOF
+#!/usr/bin/env bash
+R=$R
+[ -e "\$R/fd-unreadable" ] && exit 5
+exec ls "\$@"
+EOF
+    chmod +x "$R/fd-ls"
+    cat >"$R/fuser" <<EOF
+#!/usr/bin/env bash
+R=$R
+if [ -n "\${STUB_PRIVILEGED:-}" ] && { [ -e "\$R/priv-holder" ] || [ -e "\$R/late-holder" ]; }; then
+    echo 8123
+    exit 0
+fi
+[ -e "\$R/fuser-fail" ] && exit 4
+[ -e "\$R/fuser-one-output" ] && { echo 8123; exit 1; }
+exec "$(command -v fuser)" "\$@"
+EOF
+    chmod +x "$R/fuser"
     # shellcheck disable=SC2016  # $3 expands in the fake binary, not here
     printf '#!/bin/sh\necho "PASS: BAR2 of $3 mapped through VFIO group 917"\n' >"$R/bin-ok"
     # shellcheck disable=SC2016  # $3 expands in the fake binary, not here
     printf '#!/bin/sh\necho "FAIL: open: EACCES"; exit 1\n' >"$R/bin-fail"
     chmod +x "$R/bin-ok" "$R/bin-fail"
+}
+mk_session() {
     # A fresh session: boot at 1000, the KWin pin written at 1010, kwin_wayland 4242 started at 1000 + 9000/CLK_TCK.
-    mkdir -p "$R/proc/4242"
+    mkdir -p "$R/proc/4242/fd"
     echo "btime 1000" >"$R/proc/stat"
     echo kwin_wayland >"$R/proc/4242/comm"
     kwin_stat 9000
@@ -76,7 +121,8 @@ kwin_stat() {   # start time of the fake kwin_wayland in clock ticks after boot
 run() {
     local rc=0
     AEGIS_SYSFS=$R/sys AEGIS_DEV=$R/dev AEGIS_SUDO=$R/sudo AEGIS_BIN=$R/${BINNAME:-bin-ok} AEGIS_EVID=$R/evid \
-        AEGIS_PROC=$R/proc AEGIS_NVSMI=$R/nvsmi AEGIS_ENVD=$R/envd bash "$S" "$@" >"$R/out" 2>&1 || rc=$?
+        AEGIS_PROC=$R/proc AEGIS_NVSMI=$R/nvsmi AEGIS_ENVD=$R/envd AEGIS_SYSTEMCTL=$R/systemctl \
+        AEGIS_FUSER=$R/fuser AEGIS_FD_LS=$R/fd-ls bash "$S" "$@" >"$R/out" 2>&1 || rc=$?
     echo "$rc"
 }
 check() { # name expected-rc actual-rc grep-pattern
@@ -235,6 +281,114 @@ mk
 echo "KWIN_DRM_DEVICES=/dev/dri/card2" >"$R/envd/70-kwin.conf"
 rc=$(run)
 check refuse-two-pins 2 "$rc" "REFUSE: 2 files in $R/envd set KWIN_DRM_DEVICES"
+mk
+printf 'KWIN_DRM_DEVICES=/dev/dri/card1:/dev/dri/by-path/pci-0000\\:f3\\:00.0-card\n' >"$R/envd/60-kwin.conf"
+touch -d @1010 "$R/envd/60-kwin.conf"
+rc=$(run --apply)
+check refuse-pin-arc-pci 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+[ ! -e "$R/sudo.log" ] && echo "ok   refuse-pin-arc-pci-no-write" || { echo "FAIL pin-arc-pci wrote"; fails=$((fails + 1)); }
+mk
+echo "KWIN_DRM_DEVICES=$R/dev/dri/card0" >"$R/envd/60-kwin.conf"
+touch -d @1010 "$R/envd/60-kwin.conf"
+rc=$(run)
+check refuse-pin-arc-card 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+echo "KWIN_DRM_DEVICES=$R/dev/dri/card0" >"$R/systemctl-value"
+rc=$(run)
+check refuse-systemd-arc-card 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+printf 'KWIN_DRM_DEVICES=/dev/dri/by-path/pci-0000\\:f3\\:00.0-card\n' >"$R/systemctl-value"
+rc=$(run)
+check refuse-systemd-arc-pci 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+: >"$R/dev/dri/card1"
+echo "KWIN_DRM_DEVICES=$R/dev/dri/card1" >"$R/systemctl-value"
+rc=$(run)
+check other-card-preview 0 "$rc" "DRY RUN"
+mk
+printf '"KWIN_DRM_DEVICES=/dev/dri/by-path/pci-0000\\\\:f3\\\\:00.0-card:/dev/dri/card1"\n' >"$R/systemctl-value"
+grep -qF '0000\\:f3' "$R/systemctl-value" || { echo "FAIL planted value lost its doubled backslash"; fails=$((fails + 1)); }
+rc=$(run)
+check refuse-systemd-arc-double-escaped 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+echo "KWIN_DRM_DEVICES=\"$R/dev/dri/card0\"" >"$R/envd/60-kwin.conf"
+touch -d @1010 "$R/envd/60-kwin.conf"
+rc=$(run)
+check refuse-pin-arc-quoted 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+: >"$R/dev/dri/card1"
+echo "A=b KWIN_DRM_DEVICES=$R/dev/dri/card1 KWIN_DRM_DEVICES=$R/dev/dri/card0" >"$R/systemctl-value"
+rc=$(run)
+check refuse-systemd-second-assignment 2 "$rc" "REFUSE: KWIN_DRM_DEVICES names Arc"
+mk
+: >"$R/sudo-fail-late"
+rc=$(run --apply)
+check refuse-sudo-failure-is-not-none 2 "$rc" "REFUSE: fuser failed"
+[ ! -e "$R/sudo.log" ] && echo "ok   sudo-failure-no-write" || { echo "FAIL sudo failure wrote"; fails=$((fails + 1)); }
+mk
+: >"$R/systemctl-fail"
+rc=$(run --apply)
+check refuse-systemctl-fails 2 "$rc" "REFUSE: systemctl could not read KWin Environment"
+[ ! -e "$R/sudo.log" ] && echo "ok   refuse-systemctl-no-write" || { echo "FAIL systemctl-fail wrote"; fails=$((fails + 1)); }
+mk
+: >"$R/priv-holder"
+rc=$(run --apply)
+check refuse-privileged-holder 2 "$rc" "REFUSE: pci-0000:f3:00.0-card held by 8123"
+[ ! -e "$R/sudo.log" ] && [ -e "$R/read.log" ] && echo "ok   privileged-holder-no-write" || { echo "FAIL privileged-holder write/read log"; fails=$((fails + 1)); }
+mk
+rc=$(STUB_LATE_HOLDER=1 run --apply)
+check refuse-late-holder 2 "$rc" "REFUSE: pci-0000:f3:00.0-card held by 8123"
+[ "$(basename "$(readlink "$R/sys/bus/pci/devices/0000:f3:00.0/driver")")" = xe ] &&
+    [ ! -s "$R/sys/bus/pci/devices/0000:f3:00.0/driver_override" ] &&
+    ! grep -q '^SUDO tee ' "$R/sudo.log" && echo "ok   late-holder-xe-empty-override" || { echo "FAIL late-holder changed driver or override"; fails=$((fails + 1)); }
+mk
+: >"$R/fd-unreadable"
+rc=$(run)
+check refuse-unreadable-kwin-preview 2 "$rc" "REFUSE: cannot list kwin_wayland 4242 fd; holder check needs administrator rights"
+[ ! -e "$R/read.log" ] && echo "ok   unreadable-preview-no-sudo" || { echo "FAIL unreadable preview used sudo"; fails=$((fails + 1)); }
+rc=$(run --apply)
+check unreadable-kwin-apply-readable 0 "$rc" "RESTORED: 0000:f3:00.0 back on xe"
+mk
+: >"$R/fd-unreadable"
+: >"$R/sudo-fd-fail"
+rc=$(run --apply)
+check refuse-unreadable-through-sudo 2 "$rc" "REFUSE: cannot list kwin_wayland 4242 fd even with administrator rights"
+[ ! -e "$R/sudo.log" ] && echo "ok   unreadable-through-sudo-no-write" || { echo "FAIL unreadable-through-sudo wrote"; fails=$((fails + 1)); }
+mk
+: >"$R/fuser-fail"
+rc=$(run)
+check refuse-fuser-error 2 "$rc" "REFUSE: fuser failed"
+mk
+: >"$R/fuser-one-output"
+rc=$(run)
+check refuse-fuser-one-with-output 2 "$rc" "REFUSE: fuser failed"
+
+mutate() { # exact guard line, replacement
+    local marker=$1 replacement=$2 hits
+    hits=$(grep -Fxc "$marker" "$ORIGINAL")
+    [ "$hits" = 1 ] || { echo "FAIL mutation marker count $hits: $marker"; exit 1; }
+    awk -v marker="$marker" -v replacement="$replacement" '$0 == marker {$0 = replacement} {print}' "$ORIGINAL" >"$R/mutant.sh"
+    S=$R/mutant.sh
+}
+mk
+echo "KWIN_DRM_DEVICES=$R/dev/dri/card0" >"$R/systemctl-value"
+mutate '    kwin_arc_guard # ARC_GUARD_A' '    : # ARC_GUARD_A removed'
+rc=$(run)
+check mutation-a-detected 0 "$rc" "DRY RUN"
+S=$ORIGINAL
+mk
+: >"$R/priv-holder"
+# shellcheck disable=SC2016  # the marker is the literal source line
+mutate '    [ "$APPLY" = 0 ] || as=("$SUDO") # ARC_GUARD_B' '    : # ARC_GUARD_B removed'
+rc=$(run --apply)
+check mutation-b-detected 0 "$rc" "RESULT pass"
+S=$ORIGINAL
+mk
+: >"$R/fd-unreadable"
+mutate '    kwin_fds # ARC_GUARD_C' '    : # ARC_GUARD_C removed'
+rc=$(run)
+check mutation-c-detected 0 "$rc" "DRY RUN"
+S=$ORIGINAL
 rm -rf "${STUBS[@]}"
 echo "fails=$fails"
 [ "$fails" = 0 ]
