@@ -102,6 +102,47 @@ checksum = \"9e1b35532432acc8b19ceed096e35dfa088d3ea037fe4f3c085f1f97f33b4d02\"
 /// Each MPL-2.0 package D113 admits, with the lock entry it is held to.
 const MPL_ENTRIES: [(&str, &str); 2] = [("option-ext", OPTION_EXT_ENTRY), ("dwrote", DWROTE_ENTRY)];
 
+/// The crates.io releases admitted for the protocol XML, including index checksums.
+const PLASMA_ENTRY: &str = "name = \"wayland-protocols-plasma\"
+version = \"0.3.12\"
+source = \"registry+https://github.com/rust-lang/crates.io-index\"
+checksum = \"2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91\"
+";
+const MISC_ENTRY: &str = "name = \"wayland-protocols-misc\"
+version = \"0.3.12\"
+source = \"registry+https://github.com/rust-lang/crates.io-index\"
+checksum = \"6e9567599ef23e09b8dad6e429e5738d4509dfc46b3b21f32841a304d16b29c8\"
+";
+
+/// D113 admits these LGPL-2.1-or-later XML files unmodified.
+const PLASMA_LGPL_XML: &[&str] = &[
+    "plasma-wayland-protocols/src/protocols/appmenu.xml",
+    "plasma-wayland-protocols/src/protocols/blur.xml",
+    "plasma-wayland-protocols/src/protocols/contrast.xml",
+    "plasma-wayland-protocols/src/protocols/dpms.xml",
+    "plasma-wayland-protocols/src/protocols/fake-input.xml",
+    "plasma-wayland-protocols/src/protocols/idle.xml",
+    "plasma-wayland-protocols/src/protocols/kde-lockscreen-overlay-v1.xml",
+    "plasma-wayland-protocols/src/protocols/keystate.xml",
+    "plasma-wayland-protocols/src/protocols/org-kde-plasma-virtual-desktop.xml",
+    "plasma-wayland-protocols/src/protocols/plasma-shell.xml",
+    "plasma-wayland-protocols/src/protocols/plasma-window-management.xml",
+    "plasma-wayland-protocols/src/protocols/remote-access.xml",
+    "plasma-wayland-protocols/src/protocols/server-decoration-palette.xml",
+    "plasma-wayland-protocols/src/protocols/server-decoration.xml",
+    "plasma-wayland-protocols/src/protocols/shadow.xml",
+    "plasma-wayland-protocols/src/protocols/slide.xml",
+    "plasma-wayland-protocols/src/protocols/zkde-screencast-unstable-v1.xml",
+];
+const MISC_LGPL_XML: &[&str] = &["protocols/server-decoration.xml"];
+const LGPL_XML: [(&str, &[&str], &str); 2] = [
+    ("wayland-protocols-plasma", PLASMA_LGPL_XML, PLASMA_ENTRY),
+    ("wayland-protocols-misc", MISC_LGPL_XML, MISC_ENTRY),
+];
+const MAX_XML_ENTRIES: usize = 512;
+const MAX_XML_DEPTH: usize = 8;
+const MAX_XML_FILES: usize = 128;
+
 type Fallible = Result<(), Box<dyn std::error::Error>>;
 
 fn root() -> PathBuf {
@@ -266,6 +307,146 @@ fn entry_fault(lock: &str, manifest: &str, name: &str, entry: &str) -> Option<&'
     None
 }
 
+/// The source directory selected by cargo metadata for one locked package.
+fn protocol_source(metadata: &Value, name: &str) -> Result<PathBuf, String> {
+    let packages = metadata["packages"]
+        .as_array()
+        .ok_or("cargo metadata has no packages")?;
+    let package = packages
+        .iter()
+        .find(|package| package["name"] == name)
+        .ok_or_else(|| format!("{name}: absent from cargo metadata"))?;
+    if package["version"] != "0.3.12"
+        || package["source"] != "registry+https://github.com/rust-lang/crates.io-index"
+    {
+        return Err(format!(
+            "{name}: metadata is not the admitted crates.io release"
+        ));
+    }
+    let manifest = package["manifest_path"]
+        .as_str()
+        .ok_or_else(|| format!("{name}: no manifest path"))?;
+    let source = Path::new(manifest)
+        .parent()
+        .ok_or_else(|| format!("{name}: manifest has no source directory"))?;
+    if !source.is_dir() {
+        return Err(format!(
+            "{name}: source directory missing: {}",
+            source.display()
+        ));
+    }
+    Ok(source.to_path_buf())
+}
+
+/// Read every XML file under a package source with depth, entry and file caps.
+fn protocol_xml(source: &Path) -> Result<Vec<(String, String)>, String> {
+    let mut pending = vec![(source.to_path_buf(), 0_usize)];
+    let mut files = Vec::new();
+    let mut entries = 0_usize;
+    while let Some((dir, depth)) = pending.pop() {
+        let children =
+            std::fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+        for child in children {
+            if entries >= MAX_XML_ENTRIES {
+                return Err(format!(
+                    "{}: XML walk entry limit reached",
+                    source.display()
+                ));
+            }
+            entries = entries.saturating_add(1);
+            let child = child.map_err(|error| format!("{}: {error}", dir.display()))?;
+            let kind = child
+                .file_type()
+                .map_err(|error| format!("{}: {error}", child.path().display()))?;
+            let path = child.path();
+            if kind.is_symlink() {
+                return Err(format!("{}: symlink in XML source", path.display()));
+            }
+            if kind.is_dir() && depth >= MAX_XML_DEPTH {
+                return Err(format!("{}: XML walk depth limit reached", path.display()));
+            }
+            if kind.is_dir() {
+                pending.push((path, depth.saturating_add(1)));
+                continue;
+            }
+            if !kind.is_file() || path.extension().is_none_or(|ext| ext != "xml") {
+                continue;
+            }
+            record_xml(source, &path, &mut files)?;
+        }
+    }
+    Ok(files)
+}
+
+/// Add one XML file, refusing to read beyond the explicit file cap.
+fn record_xml(source: &Path, path: &Path, files: &mut Vec<(String, String)>) -> Result<(), String> {
+    if files.len() >= MAX_XML_FILES {
+        return Err(format!("{}: XML file limit reached", path.display()));
+    }
+    let relative = path
+        .strip_prefix(source)
+        .map_err(|error| error.to_string())?;
+    let text =
+        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let path = relative
+        .to_str()
+        .ok_or_else(|| format!("{}: non-UTF-8 XML path", relative.display()))?;
+    files.push((path.replace('\\', "/"), text));
+    Ok(())
+}
+
+/// Pure comparison of the recorded XML paths and the LGPL-marked source files.
+fn xml_faults(recorded: &[&str], files: &[(String, String)]) -> Vec<String> {
+    if files.is_empty() || files.len() > MAX_XML_FILES || recorded.len() > MAX_XML_FILES {
+        return vec!["XML file count is zero or exceeds the limit".to_owned()];
+    }
+    let listed: BTreeSet<&str> = recorded.iter().copied().collect();
+    let marked: BTreeSet<&str> = files
+        .iter()
+        .filter(|(_, text)| {
+            let lower = text.to_ascii_lowercase();
+            lower.contains("lgpl") || lower.contains("lesser general")
+        })
+        .map(|(path, _)| path.as_str())
+        .collect();
+    let mut faults: Vec<String> = marked
+        .difference(&listed)
+        .map(|path| format!("unrecorded LGPL XML: {path}"))
+        .collect();
+    faults.extend(
+        listed
+            .difference(&marked)
+            .map(|path| format!("recorded LGPL XML missing: {path}")),
+    );
+    if listed.len() != recorded.len() {
+        faults.push("duplicate recorded LGPL XML path".to_owned());
+    }
+    faults
+}
+
+/// Every package must have one table row naming each admitted XML path.
+fn xml_doc_faults(doc: &str, name: &str, recorded: &[&str]) -> Vec<String> {
+    let prefix = format!("| {name} |");
+    let rows: Vec<&str> = doc
+        .lines()
+        .filter(|line| line.starts_with(&prefix))
+        .collect();
+    let row = match rows.as_slice() {
+        [row] => *row,
+        _ => {
+            return vec![format!(
+                "{name}: expected one admission row, found {}",
+                rows.len()
+            )];
+        }
+    };
+    recorded
+        .iter()
+        .filter(|path| !row.contains(&format!("`{path}`")))
+        .map(|path| format!("{name}: admission row omits {path}"))
+        .collect()
+}
+
 // --- Positive -------------------------------------------------------------
 
 /// Positive: a written-out member with the workspace lints, unpublished.
@@ -342,6 +523,32 @@ fn the_mpl_packages_are_locked_unmodified_from_crates_io() {
     for (name, entry) in MPL_ENTRIES {
         assert_eq!(entry_fault(&lock, &manifest, name, entry), None, "{name}");
     }
+}
+
+/// Positive (D113): all LGPL-marked protocol XML is recorded under its package.
+#[test]
+fn every_lgpl_protocol_xml_is_admitted() -> Fallible {
+    let metadata = metadata()?;
+    let closure = closure(&metadata, PACKAGE)?;
+    let (lock, manifest, doc) = (read("Cargo.lock"), read("Cargo.toml"), read(ADMISSION_DOC));
+    for (name, recorded, entry) in LGPL_XML {
+        assert!(
+            closure.contains(name),
+            "{name}: not in this member's closure"
+        );
+        assert_eq!(entry_fault(&lock, &manifest, name, entry), None, "{name}");
+        let source = protocol_source(&metadata, name)?;
+        let files = protocol_xml(&source)?;
+        assert!(
+            !files.is_empty(),
+            "{name}: source directory contains zero XML files"
+        );
+        let faults = xml_faults(recorded, &files);
+        assert!(faults.is_empty(), "{name}: {}", faults.join("; "));
+        let doc_faults = xml_doc_faults(&doc, name, recorded);
+        assert!(doc_faults.is_empty(), "{}", doc_faults.join("; "));
+    }
+    Ok(())
 }
 
 /// Positive: the member's sources hold no `unsafe` token.
@@ -503,6 +710,60 @@ fn a_third_mpl_package_or_a_changed_entry_is_refused() -> Fallible {
         );
     }
     Ok(())
+}
+
+/// Negative: an unrecorded marked file and a recorded missing file are named.
+#[test]
+fn planted_lgpl_protocol_drift_is_named() {
+    let files = vec![
+        (
+            "one.xml".to_owned(),
+            "SPDX-License-Identifier: LGPL-2.1-or-later".to_owned(),
+        ),
+        (
+            "extra.xml".to_owned(),
+            "GNU Lesser General Public License".to_owned(),
+        ),
+    ];
+    assert_eq!(
+        xml_faults(&["one.xml", "missing.xml"], &files),
+        [
+            "unrecorded LGPL XML: extra.xml",
+            "recorded LGPL XML missing: missing.xml",
+        ]
+    );
+}
+
+/// Boundary: case-folded markers count; unmarked XML does not; zero XML fails.
+#[test]
+fn unmarked_and_empty_protocol_sources_are_told_apart() {
+    let files = vec![
+        ("marked.xml".to_owned(), "SpDx: lGpL-2.1".to_owned()),
+        ("plain.xml".to_owned(), "MIT".to_owned()),
+    ];
+    assert_eq!(xml_faults(&["marked.xml"], &files), [] as [String; 0]);
+    assert_eq!(
+        xml_faults(&["marked.xml"], &[]),
+        ["XML file count is zero or exceeds the limit"]
+    );
+}
+
+/// Negative: a changed lock checksum and a missing table path are refused.
+#[test]
+fn changed_protocol_release_or_unlisted_xml_is_refused() {
+    for (name, paths, entry) in LGPL_XML {
+        let changed = entry.replace("checksum = ", "checksum = \"wrong\" # ");
+        assert_eq!(
+            entry_fault(&changed, "", name, entry),
+            Some("not the crates.io release D113 admits"),
+            "{name}"
+        );
+        assert_eq!(
+            xml_doc_faults(&format!("| {name} | other |\n"), name, paths).len(),
+            paths.len(),
+            "{name}"
+        );
+    }
 }
 
 // --- Boundary -------------------------------------------------------------
