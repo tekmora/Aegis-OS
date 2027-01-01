@@ -1,6 +1,6 @@
 # Toolchain admission matrix
 
-Status: recorded admissions, current as of 2026-10-24
+Status: recorded admissions, current as of 2026-10-29
 
 ## Purpose and limits
 
@@ -33,7 +33,7 @@ Two rules follow from the clause and are applied below:
 | Rust (`rustc`, `cargo`) | 1.99.1 | `rust-toolchain.toml`, `channel = "1.99.1"`, materialised by rustup | 1.99.0 until 2026-10-16; 1.98.1 until 2026-10-14; before it the distribution package `rust 1:1.98.1-1.1`, removed 2026-09-13 because a distribution package moves with system updates and cannot satisfy a pinned admission | M02 (D61) |
 | clippy | 0.1.99 | `rust-toolchain.toml`, `components = ["rustfmt", "clippy"]` | 0.1.98 until 2026-10-14; before it the clippy shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
 | rustfmt | 1.10.0-stable | `rust-toolchain.toml`, same `components` list | 1.9.0-stable until 2026-10-14; before it the rustfmt shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
-| praetorctl | source commit `7b38b3bceecad41c9e8aa71851432d0dcaa7c0b1` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `eb02cc6461c852961f91d81a6ed6fb1d8944f92d`; the pin follows Praetor's `main` (see below) | M00 |
+| praetorctl | source commit `454c8d346f6c989ddb1cadd8cb684abc20ff90e0` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `e01ae38d0d0becf48c5f3385cb315db0c94f6b1f`; the pin follows Praetor's `main` (see below) | M00 |
 | Go toolchain | the version Praetor's own `go.mod` declares | `actions/setup-go` with `go-version-file: praetor-src/go.mod`, `GOTOOLCHAIN=local` | nothing; a build input for praetorctl and, since M09, for the imago `make contract-fetch` builds, held to imago's own floor below | M00; M09 for the imago build |
 | lefthook | 2.1.12 | `.github/workflows/ci.yml`, `LEFTHOOK_VERSION` plus the `LEFTHOOK_SHA256` checksum of the downloaded binary | nothing | M00 |
 | reuse | 6.2.0 | `.github/workflows/ci.yml`, `REUSE_VERSION`, read by `tools/ci_lints.py`, run through `pipx run` by `make verify-lints`, a prerequisite of `make verify-all` | nothing | M00 |
@@ -859,7 +859,7 @@ listing.
 | `axe-core` | 4.14.0 | `package.json`, exact; pnpm-lock.yaml | 4.14.0 of 2026-10-05, the version `@axe-core/playwright` 4.14.0 depends on (`~4.14.0`), read 2026-10-16 | the engine the suite executes; `a11y/suite` fails when the executed version differs from this pin (run `r20261014T010826-02cb`) |
 | `@axe-core/playwright` | 4.14.0 | `package.json`, exact; pnpm-lock.yaml | 4.14.0 of 2026-10-15, read 2026-10-16 | injects axe-core into the page |
 | `svelte` | 5.57.2 | `package.json`, exact; pnpm-lock.yaml | 5.57.2 of 2026-10-06 | the one component |
-| `vite` | 8.3.4 | `package.json`, exact; pnpm-lock.yaml | 8.3.4 of 2026-10-08 | the static build and `vite preview` |
+| `vite` | 8.3.7 | `package.json`, exact; pnpm-lock.yaml | 8.3.7 of 2026-11-09 (fixes CVE-2026-140097), read 2026-12-21 | the static build and `vite preview` |
 | `@sveltejs/vite-plugin-svelte` | 7.3.1 | `package.json`, exact; pnpm-lock.yaml | 7.3.1 of 2026-09-23 | compiles the component in the build |
 | Playwright image | `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf`; linux/amd64 `sha256:bdfda2a8fdf48707c5e50a49bd3e06d8d0c759153dc8ee057d8a81c3450bb3e9` | `toolchain.pin.json`; pulled and run by digest only | `v1.64.1-noble`, built 2026-10-14, 941 MiB compressed | Ubuntu 24.04 with the browsers and their libraries; its own Node 24.20.0 is not used |
 | `podman` | 6.1.2 on the reference profile (`podman 6.1.2-1.1`), rootless | the preferred engine when on `PATH`; `AEGIS_A11Y_ENGINE` overrides | 6.1.2 of 2026-09-16 | runs each step; the CI runner's is 4.9.3 |

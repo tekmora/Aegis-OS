@@ -51,7 +51,7 @@ token component, its CSS and its one Svelte 5 component.
 | :--- | :--- |
 | `ui/concordia-tokens/concordia-tokens.css` | the token file: every colour, stroke, focus-ring and motion value is a custom property on `:root` (D76) |
 | `ui/concordia-tokens/src/ConcordiaPanel.svelte` | the one Svelte 5 component; its style block uses tokens only |
-| `ui/concordia-tokens/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | exact versions, `packageManager`, exact `engines`, `engineStrict` |
+| `ui/concordia-tokens/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | exact versions, `packageManager`, exact `engines`, `engineStrict`, the `cross-spawn` floor override |
 | `ui/concordia-tokens/toolchain.pin.json` | the image by digest, its browser revision, and the Node release by sha256 |
 | `ui/concordia-tokens/tests/a11y.spec.js` | the eleven tests |
 | `ui/concordia-tokens/tests/probe.js` | the in-page measurement axe-core cannot make |
@@ -504,6 +504,16 @@ does. Run `r20261016T220720-71ec` of `make verify-a11y` exited 0 with 23 PASS
 lines and no SKIP: `a11y/toolchain-readback` printed `@playwright/test
 1.64.1` and revision 1248, and `a11y/suite` passed 11 of 11 on Chromium
 156.0.8078.4 with 0 axe-core violations.
+
+vite 8.3.7 (released 2026-11-09) followed on 2026-12-21 for CVE-2026-140097,
+together with a `cross-spawn` override in `pnpm-workspace.yaml` that keeps the
+copy eslint pulls in at 7.1.1 or later (CVE-2026-137197, -137198, -137199).
+The lockfile resolves `cross-spawn` 7.1.2, and vite brings rolldown 1.2.19
+with it. Trivy 0.76.0, run as the `Verification gate` job runs it, reported
+no HIGH or CRITICAL finding in any lockfile. Run `r20261221T201843-1a93` of
+`make verify-a11y` exited 0 with 22 PASS lines and no SKIP:
+`a11y/toolchain-readback` printed `vite 8.3.7`, and `a11y/suite` passed 11 of
+11 with axe-core 4.14.0 on Chromium 156.0.8078.4 and 0 violations.
 
 ## The HISS lint (M16, D100)
 
