@@ -5,10 +5,10 @@
   "description": "P12 Concordia design tokens, one Svelte 5 component that consumes them, the M04 accessibility suite, and the D100 ESLint HISS lint for the JavaScript and Svelte under ui/. Development evidence only.",
   "license": "EUPL-1.2",
   "type": "module",
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": "26.12.0",
-    "pnpm": "12.14.0"
+    "pnpm": "12.31.0"
   },
   "scripts": {
     "build": "vite build",
@@ -17,13 +17,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.1",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "axe-core": "4.14.0",
-    "eslint": "10.13.0",
-    "eslint-plugin-svelte": "3.23.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-svelte": "3.24.1",
     "svelte": "5.57.2",
-    "svelte-eslint-parser": "1.9.0",
+    "svelte-eslint-parser": "1.13.0",
     "vite": "8.3.7"
   }
 }

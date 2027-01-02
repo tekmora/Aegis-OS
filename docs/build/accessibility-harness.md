@@ -51,7 +51,7 @@ token component, its CSS and its one Svelte 5 component.
 | :--- | :--- |
 | `ui/concordia-tokens/concordia-tokens.css` | the token file: every colour, stroke, focus-ring and motion value is a custom property on `:root` (D76) |
 | `ui/concordia-tokens/src/ConcordiaPanel.svelte` | the one Svelte 5 component; its style block uses tokens only |
-| `ui/concordia-tokens/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | exact versions, `packageManager`, exact `engines`, `engineStrict`, the `cross-spawn` floor override |
+| `ui/concordia-tokens/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | exact versions, `packageManager`, exact `engines`, `engineStrict`, and floor overrides for `cross-spawn`, `minimatch` (^11.0.8), `postcss-selector-parser` (^7.1.8) and `semver` (^7.8.6) |
 | `ui/concordia-tokens/toolchain.pin.json` | the image by digest, its browser revision, and the Node release by sha256 |
 | `ui/concordia-tokens/tests/a11y.spec.js` | the eleven tests |
 | `ui/concordia-tokens/tests/probe.js` | the in-page measurement axe-core cannot make |
@@ -82,16 +82,16 @@ hashes to its pin is a failure.
 
 | Input | Pin | Where |
 | :--- | :--- | :--- |
-| Playwright image | `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf`; linux/amd64 manifest `sha256:bdfda2a8fdf48707c5e50a49bd3e06d8d0c759153dc8ee057d8a81c3450bb3e9` | `toolchain.pin.json` |
-| Browser | `chromium-headless-shell` revision 1248, Chromium 156.0.8078.4, as bundled by `@playwright/test` 1.64.1 and baked into the image | `toolchain.pin.json`, read back from `playwright-core/browsers.json` |
+| Playwright image | `mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199`; linux/amd64 manifest `sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e` | `toolchain.pin.json` |
+| Browser | `chromium-headless-shell` revision 1260, Chromium 161.0.8219.4, as bundled by `@playwright/test` 1.66.1 and baked into the image | `toolchain.pin.json`, read back from `playwright-core/browsers.json` |
 | Node.js | 26.12.0, `node-v26.12.0-linux-x64.tar.xz` sha256 `fd47865ecd6391ebb431fc815e01b9135bf83ded5cf373247e9331e196b7aded` | `toolchain.pin.json`, `engines.node` |
-| pnpm | 12.14.0; `@pnpm/exe.linux-x64` integrity `sha512-F6K8e/jWxiuEYJaQtRRUG9ynBSTEHa+t7Lf86MKuOO5UA7WVVMbi+oB8nY6iKW++ncWS2yG6T9faXZGxqNsfoQ==` | `packageManager`, `engines.pnpm`, `pnpm-lock.yaml` |
+| pnpm | 12.31.0; `@pnpm/exe.linux-x64` integrity `sha512-FbXjzFxWxRxmNgeD6M6/YIHQuA+z3/hyvlPqCvrfe8aN0vekv+QUp7FrutIwqd2iqhOSuZWQHCTulRdCV/Qz6g==` | `packageManager`, `engines.pnpm`, `pnpm-lock.yaml` |
 | npm packages | exact versions, each with its integrity | `package.json`, `pnpm-lock.yaml` |
 
-The image digest was resolved on 2026-10-16 with
-`skopeo inspect docker://mcr.microsoft.com/playwright:v1.64.1-noble`, and the
+The image digest was resolved on 2027-01-02 with
+`skopeo inspect --raw docker://mcr.microsoft.com/playwright:v1.66.1-noble`, and the
 engine is asked for the image by that digest, never by tag: `make a11y-fetch`
-pulls `mcr.microsoft.com/playwright@sha256:7852dc5a…`, and the gate does not
+pulls `mcr.microsoft.com/playwright@sha256:6e51ecaf…`, and the gate does not
 run unless the engine lists that exact digest among the image's repo digests.
 REQ-P12-04's source (export-020, section 7.3 of its P12 report) names its
 validation container as
@@ -156,9 +156,9 @@ client does not end the container.
 | `a11y/hiss-lint-<family>-refused` | each of seven planted violations fails with exactly its findings | M16 D100 negative |
 | `a11y/hiss-lint-at-the-limits` | a 60-line, complexity-10 and 50-statement function each lint clean | M16 D100 boundary |
 | `a11y/lockfile-mismatch-refused` | a `package.json` loosened to `^5.57.2` is refused with `ERR_PNPM_OUTDATED_LOCKFILE` | E04-1 negative |
-| `a11y/image-node-refused` | the image's Node 24.20.0 is refused with `ERR_PNPM_UNSUPPORTED_ENGINE` | 4, 6 |
-| `a11y/toolchain-readback` | every version read back inside the container; Chromium 156.0.8078.4 launches | 1, 5 |
-| `a11y/browser-revision-absent-refused` | without revision 1248 the launch fails, offline, and nothing is downloaded | 5 |
+| `a11y/image-node-refused` | the image's own Node is refused with `ERR_PNPM_UNSUPPORTED_ENGINE` | 4, 6 |
+| `a11y/toolchain-readback` | every version read back inside the container; Chromium 161.0.8219.4 launches | 1, 5 |
+| `a11y/browser-revision-absent-refused` | without revision 1260 the launch fails, offline, and nothing is downloaded | 5 |
 | `a11y/build` | the static page builds | cheapest exit |
 | `a11y/suite` | eleven tests, the D81 report, the measured checks | 2, 7, 8, E04-2 |
 | `a11y/planted-violation-fails` | one planted `image-alt` violation fails the run | E04-1 boundary, 2 |
@@ -514,6 +514,21 @@ no HIGH or CRITICAL finding in any lockfile. Run `r20261221T201843-1a93` of
 `make verify-a11y` exited 0 with 22 PASS lines and no SKIP:
 `a11y/toolchain-readback` printed `vite 8.3.7`, and `a11y/suite` passed 11 of
 11 with axe-core 4.14.0 on Chromium 156.0.8078.4 and 0 violations.
+
+Playwright 1.66.1 (released 2026-12-17) with its image, pnpm 12.31.0 and the
+three ESLint packages (10.17.0, 3.24.1 and 1.13.0) followed on 2027-01-02.
+Three more overrides keep transitive copies at versions without a published
+advisory (CVE-2026-118764, CVE-2026-140006, CVE-2026-144684, CVE-2026-137201);
+the lockfile resolves `minimatch` 11.0.33, `postcss-selector-parser` 7.2.1 and
+`semver` 7.8.6. `skopeo inspect --raw` resolved the tag `v1.66.1-noble` to the
+image index `sha256:6e51ecaf…` and read its linux/amd64 manifest
+`sha256:6e4815b5…` from that index. The browser moved with Playwright, to
+`chromium-headless-shell` revision 1260, Chromium 161.0.8219.4. Trivy, run as
+the `Verification gate` job runs it, reported no HIGH or CRITICAL finding in
+any lockfile. Run `r20270102T060622-b89a` of `make verify-a11y` exited 0 with
+23 PASS lines and no SKIP: `a11y/toolchain-readback` printed the five new
+versions and revision 1260, and `a11y/suite` passed 11 of 11 with axe-core
+4.14.0 on Chromium 161.0.8219.4 and 0 violations.
 
 ## The HISS lint (M16, D100)
 

@@ -836,7 +836,8 @@ here. `docs/build/boot-harness.md` records the run.
 ## The accessibility gate's toolchain (M04)
 
 Every row below is a tool, package or image `tools/verify_a11y.py` runs, read
-back before the suite runs, on the reference profile on 2026-09-28.
+back before the suite runs. Current pins were checked on 2027-01-02; other
+reference-profile observations retain the dates in their rows.
 `tools/test_a11y.py` reads this table back and requires each version to be the
 one the pin, `package.json` and the lockfile state, so a value edited on this
 page alone fails `make verify-all`. The pins live in
@@ -844,22 +845,22 @@ page alone fails `make verify-all`. The pins live in
 `ui/concordia-tokens/package.json` (`packageManager`, exact `engines` and
 devDependencies) and `ui/concordia-tokens/pnpm-lock.yaml` (every package's
 integrity, and the pnpm binary's). The last-but-one column is the D69
-comparison: the newest upstream release, read on 2026-09-28 from the npm
-registry's `latest` tag, `nodejs.org/dist/index.json` or the project's release
-listing.
+comparison: the newest upstream release at the date stated in each row, from
+the npm registry's `latest` tag, `nodejs.org/dist/index.json` or the project's
+release listing.
 
-| Tool | Pinned version | How it is pinned | Latest upstream, read 2026-09-28 | Role |
+| Tool | Pinned version | How it is pinned | Latest upstream at last read | Role |
 | :--- | :--- | :--- | :--- | :--- |
 | Node.js | 26.12.0; tarball sha256 `fd47865ecd6391ebb431fc815e01b9135bf83ded5cf373247e9331e196b7aded` | `toolchain.pin.json` and `engines.node`, exact, with `engineStrict`; the sha256 is the one in `SHASUMS256.txt`, signed by `C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C` | 26.12.0 of 2026-10-14, read 2026-10-16, the Current line, which enters Active LTS on 2026-10-28; the newest LTS is 24.22.0 of 2026-10-14 | runs vite and Playwright inside the container |
-| pnpm | 12.14.0; `@pnpm/exe.linux-x64` integrity `sha512-F6K8e/jWxiuEYJaQtRRUG9ynBSTEHa+t7Lf86MKuOO5UA7WVVMbi+oB8nY6iKW++ncWS2yG6T9faXZGxqNsfoQ==` | `packageManager` and `engines.pnpm`; the integrity is pnpm-lock.yaml's | 12.14.0 of 2026-10-15 (`latest` and `next-12`), read 2026-10-16 | installs from the lockfile, offline |
-| `@playwright/test` | 1.64.1 | `package.json`, exact; pnpm-lock.yaml | 1.64.1 of 2026-10-14, read 2026-10-16 | the test runner; the image tag must carry the same version |
-| `chromium-headless-shell` | revision 1248, Chromium 156.0.8078.4 | `toolchain.pin.json`, read back from `playwright-core/browsers.json` and from the launched browser | the revision `@playwright/test` 1.64.1 bundles, unchanged from 1.64.0 | the browser the suite drives, baked into the image |
+| pnpm | 12.31.0; `@pnpm/exe.linux-x64` integrity `sha512-FbXjzFxWxRxmNgeD6M6/YIHQuA+z3/hyvlPqCvrfe8aN0vekv+QUp7FrutIwqd2iqhOSuZWQHCTulRdCV/Qz6g==` | `packageManager` and `engines.pnpm`; the integrity is pnpm-lock.yaml's | 12.31.0 of 2026-12-25, read 2027-01-02 | installs from the lockfile, offline |
+| `@playwright/test` | 1.66.1 | `package.json`, exact; pnpm-lock.yaml | 1.66.1 of 2026-12-17, read 2027-01-02 | the test runner; the image tag must carry the same version |
+| `chromium-headless-shell` | revision 1260, Chromium 161.0.8219.4 | `toolchain.pin.json`, read back from `playwright-core/browsers.json` and from the launched browser | the revision `@playwright/test` 1.66.1 bundles, read 2027-01-02 | the browser the suite drives, baked into the image |
 | `axe-core` | 4.14.0 | `package.json`, exact; pnpm-lock.yaml | 4.14.0 of 2026-10-05, the version `@axe-core/playwright` 4.14.0 depends on (`~4.14.0`), read 2026-10-16 | the engine the suite executes; `a11y/suite` fails when the executed version differs from this pin (run `r20261014T010826-02cb`) |
 | `@axe-core/playwright` | 4.14.0 | `package.json`, exact; pnpm-lock.yaml | 4.14.0 of 2026-10-15, read 2026-10-16 | injects axe-core into the page |
 | `svelte` | 5.57.2 | `package.json`, exact; pnpm-lock.yaml | 5.57.2 of 2026-10-06 | the one component |
 | `vite` | 8.3.7 | `package.json`, exact; pnpm-lock.yaml | 8.3.7 of 2026-11-09 (fixes CVE-2026-140097), read 2026-12-21 | the static build and `vite preview` |
 | `@sveltejs/vite-plugin-svelte` | 7.3.1 | `package.json`, exact; pnpm-lock.yaml | 7.3.1 of 2026-09-23 | compiles the component in the build |
-| Playwright image | `mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf`; linux/amd64 `sha256:bdfda2a8fdf48707c5e50a49bd3e06d8d0c759153dc8ee057d8a81c3450bb3e9` | `toolchain.pin.json`; pulled and run by digest only | `v1.64.1-noble`, built 2026-10-14, 941 MiB compressed | Ubuntu 24.04 with the browsers and their libraries; its own Node 24.20.0 is not used |
+| Playwright image | `mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199`; linux/amd64 `sha256:6e4815b5ff11cda4a541946976a4d75be8ad3aa034198628327e1e251067d79e` | `toolchain.pin.json`; pulled and run by digest only | `v1.66.1-noble`, index and linux/amd64 manifest read 2027-01-02 | Ubuntu 24.04 with the browsers and their libraries; the gate supplies pinned Node 26.12.0 |
 | `podman` | 6.1.2 on the reference profile (`podman 6.1.2-1.1`), rootless | the preferred engine when on `PATH`; `AEGIS_A11Y_ENGINE` overrides | 6.1.2 of 2026-09-16 | runs each step; the CI runner's is 4.9.3 |
 | `docker` | 29.8.1 on the reference profile (`docker 1:29.8.1-1.1`) | the fallback engine, run with `--user` | 29.8.1 of 2026-09-15 | runs each step where podman is absent |
 | `curl` | 8.22.0 on the reference profile | recorded, not pinned; started only by `--fetch` (`make a11y-fetch`), with `--proto =https` and a deadline | 8.22.0 of 2026-09-02 | `--fetch` only: downloads the Node tarball and the pnpm binary, each kept only when it hashes to its pin |
@@ -875,7 +876,8 @@ every program the gate may start on the host. The reference profile's own Node
 (v26.10.0) and pnpm (10.29.3) are not what the gate runs; the M01 drift
 register's "Node 20 vs 22" row is closed with the exact Node pin above
 (26.10.0 when closed, 26.11.1 from 2026-10-13, 26.12.0 since 2026-10-16), and
-pnpm 12.14.0 (12.6.0 until 2026-10-14, 12.11.2 until 2026-10-16) replaces
+pnpm 12.31.0 (12.6.0 until 2026-10-14, 12.11.2 until 2026-10-16, 12.14.0
+until this update) replaces
 the reference profile's 10.29.3 for this gate.
 
 What these rows do **not** claim: that the host's Playwright browser cache is
@@ -1079,16 +1081,19 @@ added. D99, the one pnpm workspace under `ui/`, was withdrawn by D101, so the
 lint has no workspace root of its own. `tools/test_a11y.py` reads this table
 back against the manifest, and the gate reads each version back from inside
 the container before it lints. The last-but-one column is the D69
-comparison, the npm registry's `latest` on 2026-10-18. The three were first
-admitted on 2026-09-29 as eslint 10.11.0, eslint-plugin-svelte 3.23.0 and
-svelte-eslint-parser 1.8.1, and moved together to 10.12.0, 3.23.1 and 1.9.0
-on 2026-10-13; eslint alone moved to 10.13.0 on 2026-10-18.
+comparison, the npm registry's `latest` at each row's read date. The three
+were first admitted on 2026-09-29 as eslint 10.11.0,
+eslint-plugin-svelte 3.23.0 and svelte-eslint-parser 1.8.1, and moved
+together to 10.12.0, 3.23.1 and 1.9.0
+on 2026-10-13; eslint alone moved to 10.13.0 on 2026-10-18. The current pins
+are eslint 10.17.0, eslint-plugin-svelte 3.24.1 and svelte-eslint-parser
+1.13.0, checked on 2027-01-02.
 
-| Tool | Pinned version | How it is pinned | Latest upstream, read 2026-10-18 | Role |
+| Tool | Pinned version | How it is pinned | Latest upstream at last read | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `eslint` | 10.13.0 (MIT) | `package.json`, exact; pnpm-lock.yaml | 10.13.0 of 2026-10-16 (`latest`); `maintenance` is 9.39.5 | runs the rules below over every `.js`, `.mjs`, `.cjs` and `.svelte` file of the package |
-| `eslint-plugin-svelte` | 3.23.1 (MIT) | `package.json`, exact; pnpm-lock.yaml | 3.23.1 of 2026-10-09 | its `base` configuration hands `.svelte` files to the parser and turns on only its two bookkeeping rules, `svelte/comment-directive` and `svelte/system` |
-| `svelte-eslint-parser` | 1.9.0 (MIT) | `package.json`, exact; pnpm-lock.yaml | 1.9.0 of 2026-10-09 | parses a Svelte component's script for the rules; its manifest declares `engines.pnpm` 10.34.6, which pnpm 12.6.0 does not enforce for a dependency, so `engineStrict` does not refuse it |
+| `eslint` | 10.17.0 (MIT) | `package.json`, exact; pnpm-lock.yaml | 10.17.0 of 2026-12-11, read 2027-01-02 | runs the rules below over every `.js`, `.mjs`, `.cjs` and `.svelte` file of the package |
+| `eslint-plugin-svelte` | 3.24.1 (MIT) | `package.json`, exact; pnpm-lock.yaml | 3.24.1, read 2027-01-02 | its `base` configuration hands `.svelte` files to the parser and turns on only its two bookkeeping rules, `svelte/comment-directive` and `svelte/system` |
+| `svelte-eslint-parser` | 1.13.0 (MIT) | `package.json`, exact; pnpm-lock.yaml | 1.13.0 of 2026-11-28, read 2027-01-02 | parses a Svelte component's script for the rules |
 
 The parser loads the `svelte` compiler M04 already admitted, 5.57.2, so no
 second Svelte enters the lockfile. Each rule family has a planted violation
