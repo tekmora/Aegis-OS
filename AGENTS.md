@@ -117,9 +117,9 @@ make verify-all
   requirements and adapters, Imago images, Nucleus kernels, Golusoris shared
   packages/templates.
 - Select dependencies by interface and language. Pin provider contracts first.
-  Before staging implementation require template matrix, component manifest,
-  dependency lock, interface contract and real positive, negative and boundary
-  tests.
+  Before staging implementation require component manifest, dependency lock,
+  interface contract and real positive, negative and boundary tests.
+  Development environment selects those requirements through template matrix.
 - Workspace requires rustup and `rust-toolchain.toml`. Missing rustup = failure
   to report, never step to skip. Further compilers, GPU SDKs and VM runtimes
   wait for component activation. Tool admission and pins:
