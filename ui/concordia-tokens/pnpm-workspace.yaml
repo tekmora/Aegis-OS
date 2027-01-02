@@ -10,5 +10,11 @@
 engineStrict: true
 # cross-spawn below 7.1.1 carries CVE-2026-137197, -137198 and -137199
 # (command and argument injection on Windows); eslint pulls it in transitively.
+# minimatch below 11.0.8 (CVE-2026-118764, CVE-2026-140006), postcss-selector-parser
+# below 7.1.8 (CVE-2026-144684) and semver below 7.8.6 (CVE-2026-137201) allow
+# denial of service or wrong matches; the lint packages pull them in transitively.
 overrides:
   cross-spawn: ^7.1.1
+  minimatch: ^11.0.8
+  postcss-selector-parser: ^7.1.8
+  semver: ^7.8.6
