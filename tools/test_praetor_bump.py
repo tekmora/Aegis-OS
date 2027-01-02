@@ -16,8 +16,8 @@ Python.
 import ast
 import datetime
 import io
-import os
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -86,6 +86,9 @@ class PinTests(unittest.TestCase):
         # The stop-time publication check refuses an origin that differs from this.
         policy = json.loads(bump.read_exact(ROOT / ".config/agent/checkpoint.json"))
         self.assertEqual(policy["repository"], bump.AEGIS_SLUG)
+        readme = bump.read_exact(ROOT / "README.md")
+        self.assertIn(f"remote is <https://github.com/{bump.AEGIS_SLUG}>", readme)
+        self.assertIn(f"set-url origin https://github.com/{bump.AEGIS_SLUG}.git", readme)
 
     def test_the_pin_is_read_and_moved(self):
         self.assertEqual(bump.read_pin(WORKFLOW), OLD)
