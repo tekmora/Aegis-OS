@@ -1311,10 +1311,13 @@ rather than admissions:
   `meson.build` requires is held, read back with `pkg-config` before the
   build.
 - `node`, which `make docs-lint` (part of `make verify-all`) runs directly, is
-  the runner's or the workstation's; `.github/workflows/praetor-docs.yml` asks
-  `actions/setup-node` for major version 24. Praetor supplies both files. The
-  accessibility gate's Node is a different one, admitted above: 26.12.0 by
-  sha256, inside the container.
+  the runner's or the workstation's; `.github/workflows/praetor-docs.yml`
+  passes `node-version-file: .node-version` to `actions/setup-node`, and
+  `.node-version` holds `26.15.1`. Praetor supplies the `docs-lint` block in
+  `Makefile`, `tools/markdownlint/` and `.github/workflows/praetor-docs.yml`.
+  Adoption writes `.node-version` once when it is absent; after that this
+  repository owns the file. The accessibility gate's Node is a different
+  one, admitted above: 26.12.0 by sha256, inside the container.
 - The praetor pin auto-bump (`tools/praetor_bump.py`) runs the linters only
   through `make verify-all`, so at the versions above, and builds the
   documentation portal with the workstation's Python. It builds `praetorctl`

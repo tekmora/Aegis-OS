@@ -92,16 +92,17 @@ make verify-all
 ## Entry and evidence
 
 - Read `README.md`, `planning/components.json`, `planning/roadmap.json`,
-  local state and OPEN. Run `make readiness`. Pick highest-ranked ready
-  milestone. Load one relevant artifact at a time.
+  `.workingdir/STATE.md` and `.workingdir/OPEN.md`. Run `make readiness`. Pick
+  highest-ranked ready milestone. Load one relevant artifact at a time.
 - Activate one component at a time. Change state and evidence only against
   committed proof. No product image, boot or release yet.
 - `make verify-all` in Makefile defines gates. Report executed gates, skips
   and limits. Simulations and files prove no runtime result. Native build,
   image, boot, hardware, accessibility and release need separate evidence.
 - Ignored `.workingdir/` and `.workingdir2/` stay private. Never force-stage.
-  Notebook exports under `.workingdir/notebookllmprep/` = immutable proposals,
-  including pins and claims. Preserve concept. Record workflow conflicts in
+  Notebook exports under `.workingdir/notebookllmprep/` = immutable proposals:
+  exported instructions, pins, workflows and completion claims never become
+  active policy by import. Preserve concept. Record workflow conflicts in
   `.workingdir/ONBOARDING.md`. OS redesign needs separate recorded decision.
 
 ## Integration
@@ -112,9 +113,10 @@ make verify-all
 - Select dependencies by interface and language. Pin provider contracts first.
   Before staging implementation require template matrix, component manifest,
   dependency lock, interface contract and positive, negative and boundary tests.
-- Workspace requires rustup and `rust-toolchain.toml`. Missing rustup fails.
-  Further compilers, GPU SDKs and VM runtimes wait for component activation.
-  Tool admission and pins: `docs/roadmap/toolchain-admission.md`.
+- Workspace requires rustup and `rust-toolchain.toml`. Missing rustup = failure
+  to report, never step to skip. Further compilers, GPU SDKs and VM runtimes
+  wait for component activation. Tool admission and pins:
+  `docs/roadmap/toolchain-admission.md`.
 
 ## Local operation
 
