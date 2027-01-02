@@ -90,9 +90,10 @@ praetorctl audit
   highest-ranked ready milestone. Load one relevant artifact at a time.
 - Activate one component at a time. Change state and evidence only against
   committed proof. No product image, boot or release yet.
-- verification gate in Makefile defines gates. Report executed gates, skips
-  and limits. Simulations and files prove no runtime result. Native build,
-  image, boot, hardware, accessibility and release need separate evidence.
+- verification gate in Makefile defines gates; restate list nowhere. Report
+  executed gates, skips and limits. Simulations and files prove no runtime
+  result. Native build, image, boot, hardware, accessibility and release need
+  separate evidence.
 - Ignored `.workingdir/` and `.workingdir2/` stay private. Never force-stage.
   Notebook exports under `.workingdir/notebookllmprep/` = immutable proposals:
   exported instructions, pins, workflows and completion claims never become
@@ -102,11 +103,13 @@ praetorctl audit
 ## Integration
 
 - Read `docs/integration/stack.md` before image, kernel, framework or template
-  work. Follow its scaffold and handback rules. Aegis owns requirements and
-  adapters, Imago images, Nucleus kernels, Golusoris shared packages/templates.
+  work. Follow its scaffold and handback rules; restate them nowhere. Aegis owns
+  requirements and adapters, Imago images, Nucleus kernels, Golusoris shared
+  packages/templates.
 - Select dependencies by interface and language. Pin provider contracts first.
   Before staging implementation require template matrix, component manifest,
-  dependency lock, interface contract and positive, negative and boundary tests.
+  dependency lock, interface contract and real positive, negative and boundary
+  tests.
 - Workspace requires rustup and `rust-toolchain.toml`. Missing rustup = failure
   to report, never step to skip. Further compilers, GPU SDKs and VM runtimes
   wait for component activation. Tool admission and pins:
