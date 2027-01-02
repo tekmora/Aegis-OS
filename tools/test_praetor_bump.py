@@ -17,6 +17,7 @@ import ast
 import datetime
 import io
 import os
+import json
 import shutil
 import signal
 import subprocess
@@ -82,6 +83,9 @@ class PinTests(unittest.TestCase):
         self.assertIn(f"repository: {bump.PRAETOR_SLUG}\n", workflow)
         contract = bump.read_exact(ROOT / "AGENTS.md")
         self.assertIn(f"https://github.com/{bump.AEGIS_SLUG}", contract)
+        # The stop-time publication check refuses an origin that differs from this.
+        policy = json.loads(bump.read_exact(ROOT / ".config/agent/checkpoint.json"))
+        self.assertEqual(policy["repository"], bump.AEGIS_SLUG)
 
     def test_the_pin_is_read_and_moved(self):
         self.assertEqual(bump.read_pin(WORKFLOW), OLD)
