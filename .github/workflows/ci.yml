@@ -28,21 +28,21 @@ concurrency:
 
 env:
   # renovate: datasource=github-releases depName=evilmartians/lefthook
-  LEFTHOOK_VERSION: "2.2.2"
+  LEFTHOOK_VERSION: "2.3.3"
   LEFTHOOK_SHA256: "4fbf89eb7748c6aed84d833ee1a29edac48fae614468ca9a82896ec32f2800b6"
   # renovate: datasource=pypi depName=reuse
-  REUSE_VERSION: "6.2.0"
+  REUSE_VERSION: "6.3.0"
   # renovate: datasource=npm depName=markdownlint-cli2
-  MARKDOWNLINT_VERSION: "0.23.3"
+  MARKDOWNLINT_VERSION: "0.25.0"
   # renovate: datasource=pypi depName=yamllint
   YAMLLINT_VERSION: "1.38.0"
   # renovate: datasource=pypi depName=flake8
-  FLAKE8_VERSION: "7.4.1"
+  FLAKE8_VERSION: "7.5.0"
   # renovate: datasource=pypi depName=black
-  BLACK_VERSION: "26.10.1"
+  BLACK_VERSION: "26.12.0"
   # shfmt-py on PyPI ships the shfmt release binary; 4.2.0 carries shfmt 3.14.1.
   # renovate: datasource=pypi depName=shfmt-py
-  SHFMT_VERSION: "4.2.0"
+  SHFMT_VERSION: "4.3.0"
   # renovate: datasource=pypi depName=codespell
   CODESPELL_VERSION: "2.4.3"
   # Security scanners .standards.yaml declares, each a release binary checked
@@ -54,10 +54,10 @@ env:
   GITLEAKS_VERSION: "8.30.1"
   GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
   # renovate: datasource=github-releases depName=aquasecurity/trivy
-  TRIVY_VERSION: "0.76.0"
+  TRIVY_VERSION: "0.77.0"
   TRIVY_SHA256: "e24b1c51293c1b15e4ba8d45bbc7891ba053f90278ec2698f3562c993e145fe7"
   # renovate: datasource=pypi depName=semgrep
-  SEMGREP_VERSION: "1.181.0"
+  SEMGREP_VERSION: "1.190.0"
   # Published Praetor commit that builds the praetorctl this gate pins. The
   # name is the one Praetor's hook launcher looks for under .github/workflows,
   # so local hooks and this job resolve the same engine; a full commit SHA.
@@ -69,7 +69,7 @@ env:
   LIBVA_VERSION: "2.24.1"
   LIBVA_SHA256: "eec6050b52876f229bd35e9df17cd31a06785e18e6f7990c445b584628483d67"
   # renovate: datasource=pypi depName=meson
-  MESON_VERSION: "1.12.1"
+  MESON_VERSION: "1.13.1"
   MESON_WHEEL_SHA256: "930bc7542cbd9f57009e182fd014eba48cf1a0180a7b9006d2d32d8f168d8b02"
   # renovate: datasource=pypi depName=ninja
   NINJA_VERSION: "1.13.2"
@@ -148,7 +148,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up the Go toolchain declared by Praetor
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: praetor-src/go.mod
           cache: false
