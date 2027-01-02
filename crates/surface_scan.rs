@@ -16,6 +16,9 @@ use std::path::Path;
 mod surface_sources;
 pub use surface_sources::rust_sources;
 
+#[path = "surface_macros.rs"]
+mod surface_macros;
+
 /// Scalar bound on lines scanned in any one source file.
 pub const LINE_BOUND: usize = 4096;
 
@@ -250,9 +253,20 @@ impl Scanner {
 /// Returns the distinct names `reader` finds in `src`.
 pub fn collected_names(src: &Path, reader: fn(&str) -> Option<String>) -> Vec<String> {
     let mut scanner = Scanner::new(reader);
-    for (_, body) in rust_sources(src) {
-        scanner.file(&body);
+    let sources = rust_sources(src);
+    for (_, body) in &sources {
+        scanner.file(body);
     }
+    let generated = surface_macros::generated_names(&sources, reader);
+    assert!(
+        generated.is_ok(),
+        "{}",
+        generated
+            .as_ref()
+            .err()
+            .map_or("macro scan failed", String::as_str)
+    );
+    scanner.names.extend(generated.unwrap_or_default());
     scanner.names.sort_unstable();
     scanner.names.dedup();
     scanner.names
@@ -497,6 +511,307 @@ pub fn assert_field_arm_carries_the_floor(
          so dropping the arm would not fail the gate",
         keyword_only.len()
     );
+}
+
+#[cfg(test)]
+mod surface_macro_tests {
+    use super::{Scanner, declared_name, surface_macros::generated_names};
+
+    /// Positive: the former line reader misses a planted public struct; macro collection finds it.
+    #[test]
+    fn generated_public_struct_closes_the_line_reader_hole() {
+        let body =
+            "macro_rules! make { ($name:ident) => { pub struct $name; }; }\nmake!(PlantedPublic);";
+        let mut old = Scanner::new(declared_name);
+        old.file(body);
+        assert!(!old.names.iter().any(|name| name == "PlantedPublic"));
+        let sources = vec![("planted.rs".to_string(), body.to_string())];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["PlantedPublic"])
+        );
+    }
+
+    /// Positive: a comma repetition binds names across two collected files.
+    #[test]
+    fn repetition_resolves_across_files() {
+        let sources = vec![
+            (
+                "definition.rs".into(),
+                "macro_rules! make { ($($name:ident),* $(,)?) => { $(pub struct $name;)* }; }"
+                    .into(),
+            ),
+            ("calls.rs".into(), "make![Alpha, Beta, Gamma,];".into()),
+        ];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["Alpha", "Beta", "Gamma"])
+        );
+    }
+
+    /// Positive: semicolon repetition and public fields bind each identifier.
+    #[test]
+    fn semicolon_repetition_and_fields() {
+        let sources = vec![(
+            "fields.rs".into(),
+            "macro_rules! make { ($($name:ident);*) => { struct Holder { $(pub $name: u8,)* } }; } make!(first; second;);".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["first", "second"])
+        );
+    }
+
+    /// Boundary: an optional trailing separator consumes at most one token.
+    #[test]
+    fn optional_trailing_separator_is_matched() {
+        let sources = vec![(
+            "trailing.rs".into(),
+            "macro_rules! make { ($($name:ident),* $(;)?) => { $(pub struct $name;)* }; } make!(One, Two;);".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["One", "Two"])
+        );
+    }
+
+    /// Positive: a literal and documentation attributes do not displace the name binding.
+    #[test]
+    fn documentation_and_literals_do_not_shift_binding() {
+        let sources = vec![(
+            "docs.rs".into(),
+            "macro_rules! make { (tag, $(#[$doc:meta])* $name:ident, $label:literal) => { $(#[$doc])* pub struct $name; }; } make!{tag, #[doc = \"type\"] Documented, \"label\"}".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["Documented"])
+        );
+    }
+
+    /// Boundary: a doc comment reaches a matcher as an attribute, a plain comment does not.
+    #[test]
+    fn doc_comments_bind_as_attributes() {
+        let make = "macro_rules! make { ($(#[$doc:meta])+ $n:ident) => { $(#[$doc])+ pub struct $n; }; } make!(";
+        for comment in [
+            "/// One.\n///\n/// Two.\n",
+            "/** Block. */",
+            "#[doc = \"a\"]",
+        ] {
+            assert!(
+                matches!(planted(&format!("{make}{comment} Named);")), Ok(names) if names == ["Named"]),
+                "{comment}"
+            );
+        }
+        for comment in [
+            "// Plain.\n",
+            "//// Ruler.\n",
+            "/* Plain. */",
+            "/**/",
+            "/*** Ruler. */",
+        ] {
+            assert!(
+                matches!(planted(&format!("{make}{comment} Named);")), Err(error) if error.contains("does not fit")),
+                "{comment}"
+            );
+        }
+    }
+
+    /// Positive: every supported keyword shape and a public field bind names.
+    #[test]
+    fn public_keyword_shapes_are_collected() {
+        let cases = [
+            "struct",
+            "enum",
+            "trait",
+            "type",
+            "const",
+            "static",
+            "fn",
+            "const fn",
+            "unsafe fn",
+        ];
+        for kind in cases {
+            let body = format!(
+                "macro_rules! make {{ ($name:ident) => {{ pub {kind} $name; }}; }} make!(Named);"
+            );
+            let sources = vec![("kinds.rs".into(), body)];
+            assert!(
+                matches!(generated_names(&sources, declared_name), Ok(names) if names == ["Named"]),
+                "{kind}"
+            );
+        }
+        let sources = vec![(
+            "field.rs".into(),
+            "macro_rules! make { ($name:ident) => { pub $name: u8, }; } make!(field);".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["field"])
+        );
+    }
+
+    /// Negative: a private generated type does not enter the public surface.
+    #[test]
+    fn private_generated_type_is_ignored() {
+        let sources = vec![(
+            "private.rs".into(),
+            "macro_rules! make { ($name:ident) => { struct $name; }; } make!(Private);".into(),
+        )];
+        assert!(matches!(generated_names(&sources, declared_name), Ok(names) if names.is_empty()));
+    }
+
+    /// Negative: unsupported generating matchers report macro and call file.
+    #[test]
+    fn unresolvable_macro_fails_with_location() {
+        let sources = vec![(
+            "bad.rs".into(),
+            "macro_rules! make { ($name:tt) => { pub struct $name; }; } make!(Hidden);".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Err(error) if error.contains("make") && error.contains("bad.rs"))
+        );
+    }
+
+    /// Negative: a second arm and a call that misses its matcher both fail closed.
+    #[test]
+    fn unsupported_arm_and_mismatched_call_fail() {
+        let cases = [
+            "macro_rules! make { ($name:ident) => { pub struct $name; }; () => {}; } make!(Hidden);",
+            "macro_rules! make { ($name:ident) => { pub struct $name; }; } make!(one, two);",
+            "macro_rules! make { ($($($name:ident)*)*) => { pub struct $name; }; } make!(Hidden);",
+            "macro_rules! make { ($name:ident) => { $($(pub struct $name;)*)* }; } make!(Hidden);",
+        ];
+        for body in cases {
+            let sources = vec![("bad.rs".into(), body.into())];
+            assert!(
+                matches!(generated_names(&sources, declared_name), Err(error) if error.contains("make") && error.contains("bad.rs"))
+            );
+        }
+    }
+
+    /// Boundary: an unused generating definition contributes no name and no failure.
+    #[test]
+    fn unused_generating_macro_does_not_fail() {
+        let sources = vec![(
+            "unused.rs".into(),
+            "macro_rules! make { ($name:tt) => { pub struct $name; }; }".into(),
+        )];
+        assert!(matches!(generated_names(&sources, declared_name), Ok(names) if names.is_empty()));
+    }
+
+    /// Boundary: prefix macro names, comments and strings never count as calls.
+    #[test]
+    fn prefix_comments_and_strings_are_not_invocations() {
+        let sources = vec![(
+            "boundary.rs".into(),
+            "macro_rules! make { ($name:ident) => { pub struct $name; }; }\nmacro_rules! maker { ($name:ident) => { pub struct $name; }; }\n// make!(Commented);\n/* make!(Blocked); */\nconst TEXT: &str = \"make!(Quoted)\";\nconst RAW: &str = r###\"make!(Raw)\"###;\nmaker!(Longer);".into(),
+        )];
+        assert!(
+            matches!(generated_names(&sources, declared_name), Ok(names) if names == ["Longer"])
+        );
+    }
+
+    /// Resolves the public names of one planted source.
+    fn planted(body: &str) -> Result<Vec<String>, String> {
+        generated_names(&[("planted.rs".into(), body.into())], declared_name)
+    }
+
+    /// Positive: a visibility metavariable is public only where the call passes `pub`.
+    #[test]
+    fn visibility_metavariable_follows_the_call() {
+        let bound = "macro_rules! make { ($($v:vis $n:ident),*) => { $($v struct $n;)* }; } make!(pub One, Two, pub(crate) Three, pub Four);";
+        assert!(matches!(planted(bound), Ok(names) if names == ["One", "Four"]));
+        let spelled = "macro_rules! make { ($t:ty; $v:vis struct $n:ident { $($($x:tt)*)* }) => { $v struct $n; }; } make!(u8; pub struct Spelled {});";
+        assert!(matches!(planted(spelled), Ok(names) if names == ["Spelled"]));
+    }
+
+    /// Boundary: nesting beside a spelled name is read; nesting around a bound name is refused.
+    #[test]
+    fn nested_repetition_refuses_only_bound_names() {
+        let spelled = "macro_rules! make { ($v:vis enum $n:ident { $($(#[$m:meta])* $var:ident),* }) => { $v enum $n { $($(#[$m])* $var,)* } }; } make!(pub enum Spelled { #[doc = \"a\"] One, Two });";
+        assert!(matches!(planted(spelled), Ok(names) if names == ["Spelled"]));
+        let bound = "macro_rules! make { ($v:vis $n:ident { $($(#[$m:meta])* $var:ident),* }) => { $v enum $n { $($(#[$m])* $var,)* } }; } make!(pub Hidden { One });";
+        assert!(
+            matches!(planted(bound), Err(error) if error.contains("nested repetition") && error.contains("planted.rs"))
+        );
+    }
+
+    /// Positive: qualifiers in front of the keyword never hide the name.
+    #[test]
+    fn qualified_items_are_collected() {
+        for item in [
+            "async fn $n() {}",
+            "const unsafe fn $n() {}",
+            "extern \"C\" fn $n() {}",
+            "unsafe trait $n {}",
+            "union $n { a: u8 }",
+            "static mut $n: u8 = 0;",
+        ] {
+            let body =
+                format!("macro_rules! make {{ ($n:ident) => {{ pub {item} }}; }} make!(Named);");
+            assert!(
+                matches!(planted(&body), Ok(names) if names == ["Named"]),
+                "{item}"
+            );
+        }
+    }
+
+    /// Negative: a macro reaching a generating macro, at any depth, is refused by name.
+    #[test]
+    fn indirect_generation_fails_closed() {
+        let body = "macro_rules! outer { ($n:ident) => { middle!($n); }; } macro_rules! middle { ($n:ident) => { make!($n); }; } macro_rules! make { ($n:ident) => { pub struct $n; }; } outer!(Hidden);";
+        assert!(
+            matches!(planted(body), Err(error) if error.contains("outer") && error.contains("middle"))
+        );
+        let private = body.replace("pub struct", "struct");
+        assert!(matches!(planted(&private), Ok(names) if names.is_empty()));
+    }
+
+    /// Boundary: a nested call that spells its declaration is read, any other nested name is refused.
+    #[test]
+    fn nested_call_is_read_only_where_it_spells_the_name() {
+        let make =
+            "macro_rules! make { ($v:vis enum $n:ident { $($b:tt)* }) => { $v enum $n {} }; } ";
+        for (outer, expected) in [
+            (
+                "($t:ident) => { make! { pub enum Literal {} } }; } outer!(Input);",
+                "Literal",
+            ),
+            (
+                "($n:ident) => { make! { pub enum $n {} } }; } outer!(Bound);",
+                "Bound",
+            ),
+            (
+                "($($t:tt)*) => { make! { $($t)* } }; } outer!(pub enum Passed {});",
+                "Passed",
+            ),
+        ] {
+            let body = format!("{make}macro_rules! outer {{ {outer}");
+            assert!(
+                matches!(planted(&body), Ok(names) if names == [expected]),
+                "{expected}"
+            );
+        }
+        let added = make.replace("enum $n {} }", "enum $n {} pub struct $extra; }");
+        let body = format!(
+            "{added}macro_rules! outer {{ () => {{ make! {{ pub enum Seen {{}} }} }}; }} outer!();"
+        );
+        assert!(matches!(planted(&body), Err(error) if error.contains("generating macro make")));
+    }
+
+    /// Boundary: quote and brace characters, lifetimes and raw bytes do not derail the lexer.
+    #[test]
+    fn literals_do_not_hide_an_invocation() {
+        for literal in [
+            "const Q: char = '\"';",
+            "const Q: char = '\\'';",
+            "const Q: char = '}';",
+            "const Q: &[u8] = br#\"a\"b\"#;",
+            "fn f<'a>(x: &'a str) -> &'a str { x }",
+        ] {
+            let body = format!(
+                "{literal} macro_rules! make {{ ($n:ident) => {{ pub struct $n; }}; }} make!(Named); {literal}"
+            );
+            assert!(
+                matches!(planted(&body), Ok(names) if names == ["Named"]),
+                "{literal}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
