@@ -89,6 +89,7 @@ class PinTests(unittest.TestCase):
         readme = bump.read_exact(ROOT / "README.md")
         self.assertIn(f"remote is <https://github.com/{bump.AEGIS_SLUG}>", readme)
         self.assertIn(f"set-url origin https://github.com/{bump.AEGIS_SLUG}.git", readme)
+        self.assertIn(f"set-url origin git@github.com:{bump.AEGIS_SLUG}.git", readme)
 
     def test_the_pin_is_read_and_moved(self):
         self.assertEqual(bump.read_pin(WORKFLOW), OLD)

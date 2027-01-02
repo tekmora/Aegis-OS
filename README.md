@@ -62,10 +62,15 @@ vocabulary.
 The repository moved from the `cordanaLLM` organisation to `tekmora`. An older
 checkout keeps working through the forge's redirect, but the checkpoint
 publication check refuses the former address. Point such a checkout at the
-current one:
+current one, with the command for the protocol `git remote get-url origin`
+shows:
 
 ```bash
+# HTTPS checkout
 git remote set-url origin https://github.com/tekmora/Aegis-OS.git
+
+# SSH checkout
+git remote set-url origin git@github.com:tekmora/Aegis-OS.git
 ```
 
 | Path | Purpose |
