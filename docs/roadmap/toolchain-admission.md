@@ -1313,7 +1313,9 @@ rather than admissions:
 - `node`, which `make docs-lint` (part of `make verify-all`) runs directly, is
   the runner's or the workstation's; `.github/workflows/praetor-docs.yml`
   passes `node-version-file: .node-version` to `actions/setup-node`, and
-  `.node-version` holds `26.15.1`. Praetor supplies the `docs-lint` block in
+  `.node-version` holds `26.15.1`. That exact version replaces
+  `node-version: "24"`, a major version the workflow requested before the file
+  existed. Praetor supplies the `docs-lint` block in
   `Makefile`, `tools/markdownlint/` and `.github/workflows/praetor-docs.yml`.
   Adoption writes `.node-version` once when it is absent; after that this
   repository owns the file. The accessibility gate's Node is a different
