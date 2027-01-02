@@ -48,10 +48,10 @@ exceptions:
     expires: "2027-02-11"
   - rule: HISS-03
     path: crates/aegis-scaena/src/decode.rs
-    reason: 'D83: cros-libva at rev 59384456ac2ae78c0c3e5515f41ef1efd9b802cf heap-allocates for every decoded picture on the P17 frame path; the deviation is limited to that pinned binding, grants nothing to Aegis-authored code and is reviewed at every re-pin of the decoder (category A, 90 days)'
+    reason: 'D83: cros-libva at rev 59384456ac2ae78c0c3e5515f41ef1efd9b802cf heap-allocates for every decoded picture on the P17 frame path (renewed 2027-01-01 after re-reading the pinned source: Picture::new still boxes its state, lib/src/picture.rs:118; ends with an upstream chromeos/cros-libva revision without that allocation, which the re-pin reads again); the deviation is limited to that pinned binding, grants nothing to Aegis-authored code and is reviewed at every re-pin of the decoder (category A, 90 days)'
     category: A
-    entered: "2026-10-17"
-    expires: "2027-01-15"
+    entered: "2027-01-01"
+    expires: "2027-04-01"
   - rule: HISS-19
     path: ui/concordia-tokens/hiss-lint/plants/at-the-limits.js
     reason: 'Dedupe groups e8b23910, 86a714ab, cf8c23af, bff11e2d and 84ee3427 shared with ui/concordia-tokens/hiss-lint/plants/statements.js and complexity.js: the file is a planted input of the D100 HISS ESLint gate and it sits exactly on each HISS-04 limit; the gate lints the inline statements themselves (tools/test_a11y.py counts them), so a shared helper would change what the lint sees. Recorded as debt in .standards-baseline.json, engine request cordanaLLM/praetor#1256 (decision aegis-os-2257-hiss-lint-plants, category D, 120 days)'
@@ -72,10 +72,10 @@ exceptions:
     expires: "2027-02-19"
   - rule: HISS-03
     path: crates/aegis-forum-shell-gpui/Cargo.toml
-    reason: 'D115: gpui at zed commit 56934ec0560bce8929025497411de7f5322fb6ca heap-allocates every frame while the accessibility adapter is active (crates/gpui/src/window/a11y.rs, unchanged since 322cd509dc and re-read at this re-pin on 2026-10-18: mem::take of all_nodes drops the node capacity, accesskit::Node::new per node, an FxHashSet in repair_tree_update); the deviation is limited to that pinned gpui, enters through this one member (D102), grants nothing to Aegis-authored code and is reviewed at every re-pin of gpui (category A, 90 days)'
+    reason: 'D115: gpui at zed commit 56934ec0560bce8929025497411de7f5322fb6ca heap-allocates every frame while the accessibility adapter is active (crates/gpui/src/window/a11y.rs, unchanged since 322cd509dc and re-read at this re-pin on 2026-10-18 and again for the renewal on 2027-01-01: mem::take of all_nodes drops the node capacity, accesskit::Node::new per node, an FxHashSet in repair_tree_update; ends with an upstream zed-industries/gpui release without these allocations, which the re-pin reads again); the deviation is limited to that pinned gpui, enters through this one member (D102), grants nothing to Aegis-authored code and is reviewed at every re-pin of gpui (category A, 90 days)'
     category: A
-    entered: "2026-10-18"
-    expires: "2027-01-16"
+    entered: "2027-01-01"
+    expires: "2027-04-01"
   - rule: HISS-09
     path: crates/aegis-vulcan-gpu/Cargo.toml
     reason: 'aegis-os-m25-unsafe-home: the M25 DMA-BUF, udmabuf, PRIME and VFIO slices need ioctl and mmap calls, so this one member relaxes the workspace unsafe_code forbid to deny; unsafe is allowed only on functions with allow(unsafe_code) and a SAFETY proof on every block, held by tools/verify_unsafe_home.py; the other members stay forbid (category D, 120 days, renewed 2026-10-19 by operator answer)'
