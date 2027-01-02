@@ -527,6 +527,13 @@ command. It signals no process. A compositor that opened the Arc as a hotplug
 GPU loses its device when the Arc is unbound under it, so a held node is a
 refusal, never a warning: `REFUSE: pci-<Arc>-card held by <pid> (<command>)`.
 
+The operator run refuses if the pin file or KWin service environment names the
+Arc, if a privileged holder check finds the Arc's card or render node in use,
+or if a `kwin_wayland` process has an unreadable `fd` directory. The preview
+uses no sudo and asks for `--apply` when it cannot read that directory; `--apply`
+checks it with sudo and repeats the privileged holder check after `modprobe`,
+before writing `driver_override`.
+
 Its first check, before any device check, is that the compositor runs under
 a KWin DRM pin: exactly one file in the user's `environment.d` sets
 `KWIN_DRM_DEVICES`, which keeps KWin on the NVIDIA GPU. The script finds that
@@ -538,7 +545,7 @@ time, and `nvidia-smi` lists it. No pin file, more than one, no running
 
 `tools/test_e25_vfio_card.py` runs the script's stub test
 (`tools/operator/e25-1-vfio-run-stub-test.sh`) inside `make verify-all`: a
-fake sysfs, `/proc`, `environment.d`, `nvidia-smi` and sudo, 33 cases, nothing
+fake sysfs, `/proc`, `environment.d`, `nvidia-smi` and sudo, 60 cases, nothing
 under `/sys` or `/dev` touched. A real process started by the test holds the
 stub card or render node, and the preview and `--apply` must refuse and name
 it without a write. A `kwin_wayland` that started before the pin, or in the

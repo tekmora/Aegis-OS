@@ -16,8 +16,9 @@
 # The rebind runs from an EXIT trap, so a failed map still returns the device
 # to xe. Evidence goes to the checkout's .workingdir/evidence/.
 #
-# AEGIS_SYSFS, AEGIS_DEV, AEGIS_SUDO, AEGIS_BIN, AEGIS_EVID, AEGIS_PROC, AEGIS_NVSMI and
-# AEGIS_ENVD exist only for the stub test; the card line sets none of them.
+# AEGIS_SYSFS, AEGIS_DEV, AEGIS_SUDO, AEGIS_BIN, AEGIS_EVID, AEGIS_PROC,
+# AEGIS_NVSMI, AEGIS_ENVD, AEGIS_SYSTEMCTL, AEGIS_FUSER and AEGIS_FD_LS
+# exist only for the stub test; the card line sets none of them.
 set -euo pipefail
 
 VENDOR=0x8086
@@ -33,6 +34,9 @@ EVID=${AEGIS_EVID:-$WT/.workingdir/evidence}
 PROC=${AEGIS_PROC:-/proc}
 NVSMI=${AEGIS_NVSMI:-nvidia-smi}
 ENVD=${AEGIS_ENVD:-${XDG_CONFIG_HOME:-$HOME/.config}/environment.d}
+SYSTEMCTL=${AEGIS_SYSTEMCTL:-systemctl}
+FUSER=${AEGIS_FUSER:-fuser}
+FD_LS=${AEGIS_FD_LS:-ls}
 APPLY=0
 [ "${1:-}" = --apply ] && APPLY=1
 if [ $# -gt 1 ] || { [ $# = 1 ] && [ "$1" != --apply ]; }; then
@@ -49,6 +53,7 @@ ADDR=""
 PCI=""
 GROUP=""
 NVIDIA=""
+KWIN_PIN=""
 
 # The one PCI device with the Arc's ids, or a refusal; prints its address.
 find_arc() {
@@ -135,16 +140,82 @@ preflight() {
         echo "REFUSE: $BIN not built"
         exit 2
     }
-    holders
+    kwin_arc_guard # ARC_GUARD_A
+    kwin_fds # ARC_GUARD_C
+    holders # ARC_GUARD_B_PREFLIGHT
+}
+
+# True when a KWIN_DRM_DEVICES value names the Arc. Quotes and backslashes go
+# first: environment.d keeps them as typed and systemctl doubles each backslash.
+kwin_list_arc() {
+    local value=${1//[\\\"\']/} entry entries
+    [[ $value != *"$ADDR"* ]] || return 0
+    IFS=: read -ra entries <<<"$value"
+    for entry in "${entries[@]}"; do
+        [ -e "$entry" ] && [ "$entry" -ef "$DEV/dri/by-path/pci-$ADDR-card" ] && return 0
+    done
+    return 1
+}
+
+kwin_arc_guard() {
+    local values value unit_env
+    if ! unit_env=$(timeout 10 "$SYSTEMCTL" --user show plasma-kwin_wayland.service -p Environment --value 2>&1); then
+        echo "REFUSE: systemctl could not read KWin Environment: $unit_env"
+        exit 2
+    fi
+    if ! values=$(sed -n 's/^KWIN_DRM_DEVICES=//p' "$KWIN_PIN"); then
+        echo "REFUSE: cannot read KWIN_DRM_DEVICES from $KWIN_PIN"
+        exit 2
+    fi
+    # Every assignment counts: systemctl prints them on one line.
+    values+=$'\n'$(tr ' ' '\n' <<<"$unit_env" | sed -n 's/^["'\'']*KWIN_DRM_DEVICES=//p')
+    while IFS= read -r value; do
+        if kwin_list_arc "$value"; then
+            echo "REFUSE: KWIN_DRM_DEVICES names Arc $ADDR"
+            exit 2
+        fi
+    done <<<"$values"
+}
+
+# sudo may ask for a password, so the time limit sits inside it, on the tool.
+kwin_fds() {
+    local c pid
+    for c in "$PROC"/[0-9]*/comm; do
+        [ "$(cat "$c" 2>/dev/null)" = kwin_wayland ] || continue
+        pid=$(basename "$(dirname "$c")")
+        if [ "$APPLY" = 1 ]; then
+            if ! "$SUDO" timeout 10 "$FD_LS" "$PROC/$pid/fd" >/dev/null 2>&1; then
+                echo "REFUSE: cannot list kwin_wayland $pid fd even with administrator rights"
+                exit 2
+            fi
+        elif ! timeout 10 "$FD_LS" "$PROC/$pid/fd" >/dev/null 2>&1; then
+            echo "REFUSE: cannot list kwin_wayland $pid fd; holder check needs administrator rights with --apply"
+            exit 2
+        fi
+    done
+}
+
+# The pids that hold a node. The tool's exit code travels in the output: a sudo
+# that fails also exits 1 without output, which would read as "no holder".
+list_holders() {
+    local as=() out
+    [ "$APPLY" = 0 ] || as=("$SUDO") # ARC_GUARD_B
+    # shellcheck disable=SC2016  # the inner shell expands these
+    out=$("${as[@]}" sh -c 'timeout 10 "$1" "$2" 2>/dev/null; echo "rc=$?"' sh "$FUSER" "$1") || return 1
+    case "$out" in
+        *rc=0) echo "${out%rc=0}" ;;
+        rc=1) ;;
+        *) return 1 ;;
+    esac
 }
 
 # Unbinding a device a compositor holds takes the device from under the
 # compositor, which may have opened the Arc as a hotplug GPU. Refuse while any
 # process holds the Arc's card or render node, named by PCI path (cardN numbers
-# move between boots), and name each holder. fuser sees the caller's own
-# processes, which covers a desktop session of the same user.
+# move between boots), and name each holder. Apply uses sudo so processes
+# with file capabilities stay visible.
 holders() {
-    command -v fuser >/dev/null || {
+    command -v "$FUSER" >/dev/null || {
         echo "REFUSE: fuser not found; cannot check the DRM node holders"
         exit 2
     }
@@ -155,8 +226,10 @@ holders() {
             echo "REFUSE: no $node; cannot check its holders"
             exit 2
         }
-        # fuser exits 1 when no process holds the node: that is "none", not an error.
-        if ! held=$(fuser "$node" 2>/dev/null); then held=""; fi
+        held=$(list_holders "$node") || {
+            echo "REFUSE: fuser failed for $node"
+            exit 2
+        }
         read -ra pids <<<"$held"
         echo "  holders of $node -> $(readlink "$node"): ${pids[*]:-none}"
         for p in "${pids[@]}"; do who="$who $p ($(cat "/proc/$p/comm" 2>/dev/null || echo gone))"; done
@@ -175,7 +248,7 @@ holders() {
 # strictly after the pin's mtime and nvidia-smi lists it, so the bind never
 # races a compositor on the old setting.
 kwin_fresh() {
-    local pins=() KWIN_PIN pin btime tck c pid line f start apps n=0
+    local pins=() pin btime tck c pid line f start apps n=0
     for c in "$ENVD"/*.conf; do
         grep -qs "^KWIN_DRM_DEVICES=" "$c" && pins+=("$c")
     done
@@ -263,8 +336,9 @@ if [ "$APPLY" = 0 ]; then
     exit 0
 fi
 
-APPLIED=1
 $SUDO modprobe vfio-pci
+holders # ARC_GUARD_B_SECOND
+APPLIED=1
 wsys vfio-pci "$PCI/driver_override"
 wsys "$ADDR" "$SYS/bus/pci/drivers/$HOME_DRIVER/unbind"
 wsys "$ADDR" "$SYS/bus/pci/drivers_probe"
