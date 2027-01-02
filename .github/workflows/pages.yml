@@ -29,8 +29,10 @@ permissions:
   contents: read
 
 concurrency:
-  # Serialize deployments and cancel superseded builds only within the same PR.
-  group: pages-${{ github.event.pull_request.number }}
+  # One group per pull request or ref: main deployments run one at a time, a
+  # dispatch on another branch cannot replace a waiting one, and only a pull
+  # request cancels its own superseded build.
+  group: pages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

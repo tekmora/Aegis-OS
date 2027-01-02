@@ -103,8 +103,9 @@ make verify-all
 - Ignored `.workingdir/` and `.workingdir2/` stay private. Never force-stage.
   Notebook exports under `.workingdir/notebookllmprep/` = immutable proposals:
   exported instructions, pins, workflows and completion claims never become
-  active policy by import. Preserve concept. Record workflow conflicts in
-  `.workingdir/ONBOARDING.md`. OS redesign needs separate recorded decision.
+  active policy by import. Preserve concept (`CONTEXT.md`). Record workflow
+  conflicts in `.workingdir/ONBOARDING.md`. OS redesign needs separate recorded
+  decision.
 
 ## Integration
 

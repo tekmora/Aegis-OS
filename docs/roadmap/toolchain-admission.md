@@ -205,7 +205,7 @@ now refuses wgpu in every member's closure but `aegis-forum-shell-gpui`'s
 
 At this commit gpui resolves accesskit_unix 0.22.1, two minor versions behind
 the newest release, 0.24.0 of 2026-09-25; that is D69 drift, kept because the
-version is the one the pinned zed commit resolves. Its zbus is 5.19.0 and its
+version is the one the pinned zed commit resolves. Its zbus is 5.19.2 and its
 atspi 0.29.0. It also resolves accesskit 0.24.1, beside the 0.25.1 M16
 admitted: zed `main` still declares accesskit 0.24.0, and 0.25.1 is not
 source-compatible with 0.24.1 for `aegis-forum-shell` (`TreeInfo` and `TreeId`
