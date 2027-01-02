@@ -16,6 +16,7 @@ Python.
 import ast
 import datetime
 import io
+import json
 import os
 import shutil
 import signal
@@ -76,6 +77,19 @@ def args(**overrides):
 
 class PinTests(unittest.TestCase):
     """PRAETOR_REF is read and moved in ci.yml, and nothing else changes."""
+
+    def test_bump_uses_the_same_repositories_as_ci_and_the_project(self):
+        workflow = bump.read_exact(ROOT / bump.CI_WORKFLOW)
+        self.assertIn(f"repository: {bump.PRAETOR_SLUG}\n", workflow)
+        contract = bump.read_exact(ROOT / "AGENTS.md")
+        self.assertIn(f"https://github.com/{bump.AEGIS_SLUG}", contract)
+        # The stop-time publication check refuses an origin that differs from this.
+        policy = json.loads(bump.read_exact(ROOT / ".config/agent/checkpoint.json"))
+        self.assertEqual(policy["repository"], bump.AEGIS_SLUG)
+        readme = bump.read_exact(ROOT / "README.md")
+        self.assertIn(f"remote is <https://github.com/{bump.AEGIS_SLUG}>", readme)
+        self.assertIn(f"set-url origin https://github.com/{bump.AEGIS_SLUG}.git", readme)
+        self.assertIn(f"set-url origin git@github.com:{bump.AEGIS_SLUG}.git", readme)
 
     def test_the_pin_is_read_and_moved(self):
         self.assertEqual(bump.read_pin(WORKFLOW), OLD)

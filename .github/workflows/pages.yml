@@ -29,7 +29,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  # Serialize deployments and cancel superseded builds only within the same PR.
+  # Every run outside a pull request shares one group, so a dispatch on another
+  # branch can replace a waiting main run. The HISS-18 audit refuses a key that
+  # names github.ref here, because it cannot tell the events apart.
+  group: pages-${{ github.event.pull_request.number }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

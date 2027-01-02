@@ -1,6 +1,6 @@
 # Toolchain admission matrix
 
-Status: recorded admissions, current as of 2026-10-29
+Status: recorded admissions, current as of 2026-12-30
 
 ## Purpose and limits
 
@@ -33,7 +33,7 @@ Two rules follow from the clause and are applied below:
 | Rust (`rustc`, `cargo`) | 1.99.1 | `rust-toolchain.toml`, `channel = "1.99.1"`, materialised by rustup | 1.99.0 until 2026-10-16; 1.98.1 until 2026-10-14; before it the distribution package `rust 1:1.98.1-1.1`, removed 2026-09-13 because a distribution package moves with system updates and cannot satisfy a pinned admission | M02 (D61) |
 | clippy | 0.1.99 | `rust-toolchain.toml`, `components = ["rustfmt", "clippy"]` | 0.1.98 until 2026-10-14; before it the clippy shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
 | rustfmt | 1.10.0-stable | `rust-toolchain.toml`, same `components` list | 1.9.0-stable until 2026-10-14; before it the rustfmt shipped inside the removed `rust 1:1.98.1-1.1` package | M02 (D61) |
-| praetorctl | source commit `454c8d346f6c989ddb1cadd8cb684abc20ff90e0` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `e01ae38d0d0becf48c5f3385cb315db0c94f6b1f`; the pin follows Praetor's `main` (see below) | M00 |
+| praetorctl | source commit `1148ceff861e2289da6ec46cdc5b18677561daf2` | `.github/workflows/ci.yml`, `PRAETOR_REF`, verified with `git rev-parse` before the build | the previous pin, source commit `454c8d346f6c989ddb1cadd8cb684abc20ff90e0`; the pin follows Praetor's `main` (see below) | M00 |
 | Go toolchain | the version Praetor's own `go.mod` declares | `actions/setup-go` with `go-version-file: praetor-src/go.mod`, `GOTOOLCHAIN=local` | nothing; a build input for praetorctl and, since M09, for the imago `make contract-fetch` builds, held to imago's own floor below | M00; M09 for the imago build |
 | lefthook | 2.1.12 | `.github/workflows/ci.yml`, `LEFTHOOK_VERSION` plus the `LEFTHOOK_SHA256` checksum of the downloaded binary | nothing | M00 |
 | reuse | 6.2.0 | `.github/workflows/ci.yml`, `REUSE_VERSION`, read by `tools/ci_lints.py`, run through `pipx run` by `make verify-lints`, a prerequisite of `make verify-all` | nothing | M00 |
@@ -124,8 +124,8 @@ crate it admits to still be in the lock.
 | gpui_linux | the same revision (package 0.1.0, Apache-2.0) | as gpui, `features = ["wayland"]`, no X11 | the Linux platform gpui runs on, a crate of its own at this revision | M28 (D102) |
 | cros-libva | git revision `59384456ac2ae78c0c3e5515f41ef1efd9b802cf` of chromeos/cros-libva (package 0.0.13, BSD-3-Clause), the merge of #37 on 2026-09-01 and the head of `main` on 2026-09-29 | `[workspace.dependencies]`, `git` with `rev =`; locked as `git+https://github.com/chromeos/cros-libva?rev=59384456...#59384456...`; used only by `crates/aegis-scaena` | VA-API decode and DMA-BUF export through `Surface::export_prime` (D80) | M27 (D80) |
 | smithay-client-toolkit | 0.21.1 (MIT), crate checksum `74dc9ee14b0fdcb535f9556141bacac070c994a977d2240ee455d7438a617f00` | `[workspace.dependencies]`, `default-features = false`; used only by `crates/aegis-scaena` | the layer surface and the `zwp_linux_dmabuf_v1` client over wayland-client's pure-Rust backend; libwayland is neither linked nor loaded | M27 (D75) |
-| rustix | 1.1.5 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), crate checksum `891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d` | `[workspace.dependencies]`, `features = ["net", "fs", "event"]`; used by `crates/aegis-scaena`; since M21 by `crates/aegis-vesta-sandbox`, which adds the `system` feature; since M25 by `crates/aegis-vulcan-gpu`, which adds `mm` and `param` and is the one crate allowed `unsafe` code (`tools/verify_unsafe_home.py`) | `sendmsg` and `recvmsg` with `SCM_RIGHTS` and `MSG_CMSG_CLOEXEC`, `SO_RCVTIMEO` and `SO_SNDTIMEO`, `fstatfs`, `fstat`, `lseek`, `poll` on the Wayland connection fd under a deadline, and in tests `memfd_create` (M27); `reboot(RebootCommand::Restart)`, with which the M21 guest init ends its microVM (M21); `memfd_create`, `fcntl_add_seals`, `mmap` and `munmap`, `page_size`, and the `ioctl` calls `UDMABUF_CREATE`, `DRM_IOCTL_PRIME_FD_TO_HANDLE`, `DRM_IOCTL_PRIME_HANDLE_TO_FD`, `DRM_IOCTL_GEM_CLOSE` and `DMA_BUF_IOCTL_SYNC` behind `SAFETY` proofs (M25) | M27 (D77); the `system` feature M21; `mm` and `param` M25 |
-| socket2 | 0.6.5 (MIT OR Apache-2.0), crate checksum `c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4` | transitive since 2026-10-16: no longer in `[workspace.dependencies]`; it arrives through `saeptum-microvm`, whose own manifest pins it with `default-features = false`, `features = ["all"]` | the guest's `AF_VSOCK` listener: `SockAddr::vsock` is a safe constructor of a `sockaddr_vm`, which rustix 1.1.5 does not offer and the workspace's `unsafe_code = "forbid"` would otherwise require | M21 |
+| rustix | 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), crate checksum `e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa`; 1.1.5 until 2026-12-28 (RUSTSEC-2026-0486), the manifest requirement stays `1.1.5` | `[workspace.dependencies]`, `features = ["net", "fs", "event"]`; used by `crates/aegis-scaena`; since M21 by `crates/aegis-vesta-sandbox`, which adds the `system` feature; since M25 by `crates/aegis-vulcan-gpu`, which adds `mm` and `param` and is the one crate allowed `unsafe` code (`tools/verify_unsafe_home.py`) | `sendmsg` and `recvmsg` with `SCM_RIGHTS` and `MSG_CMSG_CLOEXEC`, `SO_RCVTIMEO` and `SO_SNDTIMEO`, `fstatfs`, `fstat`, `lseek`, `poll` on the Wayland connection fd under a deadline, and in tests `memfd_create` (M27); `reboot(RebootCommand::Restart)`, with which the M21 guest init ends its microVM (M21); `memfd_create`, `fcntl_add_seals`, `mmap` and `munmap`, `page_size`, and the `ioctl` calls `UDMABUF_CREATE`, `DRM_IOCTL_PRIME_FD_TO_HANDLE`, `DRM_IOCTL_PRIME_HANDLE_TO_FD`, `DRM_IOCTL_GEM_CLOSE` and `DMA_BUF_IOCTL_SYNC` behind `SAFETY` proofs (M25) | M27 (D77); the `system` feature M21; `mm` and `param` M25 |
+| socket2 | 0.6.5 (MIT OR Apache-2.0), crate checksum `c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4` | transitive since 2026-10-16: no longer in `[workspace.dependencies]`; it arrives through `saeptum-microvm`, whose own manifest pins it with `default-features = false`, `features = ["all"]` | the guest's `AF_VSOCK` listener: `SockAddr::vsock` is a safe constructor of a `sockaddr_vm`, which rustix 1.1.6 does not offer and the workspace's `unsafe_code = "forbid"` would otherwise require | M21 |
 | saeptum-capsule | git revision `997a1b34f0a2912de8bf67231846b3af512ff041` of plurano/saeptum (package 0.1.0, EUPL-1.2), the squash merge of saeptum#16 on 2026-10-17 | `[workspace.dependencies]`, `git` with `rev =`; used only by `crates/aegis-vesta` | the capsule registry, ring, microVM and VMM controllers and the wire form of their bounded values, cut from `aegis-vesta` (cut unit CUT-1632-03) | CUT-1632-03, 2026-10-16 |
 | saeptum-microvm | git revision `997a1b34f0a2912de8bf67231846b3af512ff041` of plurano/saeptum (package 0.1.0, EUPL-1.2) | `[workspace.dependencies]`, `git` with `rev =`; used only by `crates/aegis-vesta-sandbox` | the Firecracker configuration, the hybrid-vsock line framing, the VM process, the guest listener and the guest's boot-complete signal, cut from `aegis-vesta-sandbox` (cut unit CUT-1632-04); carries socket2 and libc | CUT-1632-04, 2026-10-16 |
 | tornus-geometry | git revision `df214e113701297d995cd3d14ffd877bd0cf8d27` of plurano/tornus (package 0.1.0, EUPL-1.2), the head of `main` read on 2026-10-18; since the cut commit `b2710c8ef386275db352bab06bfa4b8eb6859411` only repository governance files changed, not the crate source | `[workspace.dependencies]`, `git` with `rev =`; used only by `crates/aegis-hephaestus` | the geometry and meshing bounds, the `STEP` source name, the solver admission and the wire form of the bounded values, cut from `aegis-hephaestus` (cut unit CUT-1632-01) | CUT-1632-01, 2026-10-16 |
@@ -205,7 +205,7 @@ now refuses wgpu in every member's closure but `aegis-forum-shell-gpui`'s
 
 At this commit gpui resolves accesskit_unix 0.22.1, two minor versions behind
 the newest release, 0.24.0 of 2026-09-25; that is D69 drift, kept because the
-version is the one the pinned zed commit resolves. Its zbus is 5.19.0 and its
+version is the one the pinned zed commit resolves. Its zbus is 5.19.2 and its
 atspi 0.29.0. It also resolves accesskit 0.24.1, beside the 0.25.1 M16
 admitted: zed `main` still declares accesskit 0.24.0, and 0.25.1 is not
 source-compatible with 0.24.1 for `aegis-forum-shell` (`TreeInfo` and `TreeId`
@@ -1035,7 +1035,7 @@ API, from zed-industries/zed or from the reference profile's package manager.
 
 | Tool or crate | Reference version, read 2026-09-29 | Proposed pin or floor | Role |
 | :--- | :--- | :--- | :--- |
-| zbus, atspi | 5.19.0 (MIT) and 0.29.0 (Apache-2.0 OR MIT), the versions accesskit_unix 0.22.1 resolves; the reader in `crates/aegis-forum-shell-gpui/src/readback.rs` uses atspi 0.29.0 (proxies only) and zbus 5.19.0 (async-io) | as the pinned accesskit_unix 0.22.1 resolves them, so the lock gains no package; atspi also for the tests that read the tree back (M28) | pure-Rust D-Bus and AT-SPI below accesskit_unix and for readback verification |
+| zbus, atspi | 5.19.2 (MIT; updated from 5.19.0 through 5.19.1, the manifest requirement stays `5.19.0`) and 0.29.0 (Apache-2.0 OR MIT), in the ranges accesskit_unix 0.22.1 requires; the reader in `crates/aegis-forum-shell-gpui/src/readback.rs` uses atspi 0.29.0 (proxies only) and zbus 5.19.2 (async-io) | as the pinned accesskit_unix 0.22.1 resolves them, so the lock gains no package; atspi also for the tests that read the tree back (M28) | pure-Rust D-Bus and AT-SPI below accesskit_unix and for readback verification |
 | async-io, futures-lite | 2.6.0 and 2.6.1 (both Apache-2.0 OR MIT), resolved by zbus and accesskit_unix | as pinned in Cargo.lock, so the lock gains no package | asynchronous I/O and future combinators for readback with deadlines |
 | libxkbcommon | 1.13.2 (`libxkbcommon 1.13.2-1.1`) | floor 1.0.0 (symbol `xkb_utf32_to_keysym`, `xkbcommon-0.8.0/src/xkb/ffi.rs:125`), read back by make verify-shell | the C keymap library gpui links for Linux keyboard input |
 | libwayland-client | 1.26.0 (`wayland 1.26.0-1.1`) | floor 1.11.0 (symbol `wl_proxy_create_wrapper`, `wayland-sys-0.31.11/src/client.rs:66`), read back by make verify-shell; wayland-sys gates `wl_display_set_max_buffer_size` and `wl_proxy_get_display` (client.rs:33, :62) behind feature `libwayland_client_1_23`, which the lock does not enable (`cargo tree -e features -i wayland-sys`), so 1.11.0 holds; and every ungated client symbol is declared in upstream wayland 1.11.0 `src/wayland-client-core.h` / `wayland-util.h` and `wl_proxy_create_wrapper` is absent at 1.10.0 (checked 2026-10-20 against gitlab.freedesktop.org raw tags) | loaded by wayland-backend through `dlopen` |
@@ -1311,10 +1311,15 @@ rather than admissions:
   `meson.build` requires is held, read back with `pkg-config` before the
   build.
 - `node`, which `make docs-lint` (part of `make verify-all`) runs directly, is
-  the runner's or the workstation's; `.github/workflows/praetor-docs.yml` asks
-  `actions/setup-node` for major version 24. Praetor supplies both files. The
-  accessibility gate's Node is a different one, admitted above: 26.12.0 by
-  sha256, inside the container.
+  the runner's or the workstation's; `.github/workflows/praetor-docs.yml`
+  passes `node-version-file: .node-version` to `actions/setup-node`, and
+  `.node-version` holds `26.15.1`. That exact version replaces
+  `node-version: "24"`, a major version the workflow requested before the file
+  existed. Praetor supplies the `docs-lint` block in
+  `Makefile`, `tools/markdownlint/` and `.github/workflows/praetor-docs.yml`.
+  Adoption writes `.node-version` once when it is absent; after that this
+  repository owns the file. The accessibility gate's Node is a different
+  one, admitted above: 26.12.0 by sha256, inside the container.
 - The praetor pin auto-bump (`tools/praetor_bump.py`) runs the linters only
   through `make verify-all`, so at the versions above, and builds the
   documentation portal with the workstation's Python. It builds `praetorctl`

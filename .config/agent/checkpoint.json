@@ -7,7 +7,7 @@
   "publish": true,
   "remote": "origin",
   "base": "main",
-  "repository": "cordanaLLM/Aegis-OS",
+  "repository": "tekmora/Aegis-OS",
   "branch_prefixes": [
     "checkpoint/",
     "audit/",

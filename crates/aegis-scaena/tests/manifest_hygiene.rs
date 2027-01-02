@@ -243,7 +243,7 @@ fn the_admitted_crates_are_declared_once_and_locked() {
             "name = \"cros-libva\"\nversion = \"0.0.13\"\nsource = \"git+https://github.com/chromeos/cros-libva?rev={CROS_LIBVA_REV}#{CROS_LIBVA_REV}\""
         ),
         "name = \"smithay-client-toolkit\"\nversion = \"0.21.1\"".to_owned(),
-        "name = \"rustix\"\nversion = \"1.1.5\"".to_owned(),
+        "name = \"rustix\"\nversion = \"1.1.6\"".to_owned(),
         "name = \"bindgen\"\nversion = \"0.70.1\"".to_owned(),
     ] {
         assert!(lock.contains(&entry), "{entry}");

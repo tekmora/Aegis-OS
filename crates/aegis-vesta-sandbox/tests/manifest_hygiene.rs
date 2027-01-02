@@ -5,7 +5,7 @@
 //! (D78).
 //!
 //! `socket2` is the one crate M21 added to the lock: its `SockAddr::vsock` is
-//! the safe constructor of an `AF_VSOCK` address, where `rustix` 1.1.5 offers
+//! the safe constructor of an `AF_VSOCK` address, where `rustix` 1.1.6 offers
 //! none and the workspace forbids `unsafe`. Since 2026-10-16 the code that
 //! uses it is `saeptum-microvm` (cut unit CUT-1632-04), declared once in
 //! `[workspace.dependencies]` at a git revision, and socket2 arrives through
